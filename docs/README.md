@@ -1,0 +1,266 @@
+# 喜鹊谜案 · 七声秘密 —— 完全版 3.8
+
+一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。
+你扮演青梧出版社的编辑沈知夏，用一个读者的固执，把三本书读成同一本。
+
+> 灵感致敬 安东尼·霍洛维茨《喜鹊谋杀案》。剧情、人物、童谣与全部谜题均为独立创作。
+
+---
+
+## 规模
+
+| 项目 | 数量 |
+| --- | --- |
+| 幕 / 节 | 序 + 四幕 + 后日谈 + 书中书 + 第七个读者 + 四个终幕，41 节（30 章正文 + 6 段幕间） |
+| 地图 / 场景 | 7 张 / 45 个 |
+| 线索 | 94 条（含 13 条推演结论） |
+| 证物 | 7 件 |
+| 谜题 | 40 个 / 7 种类型 |
+| 推演配方 | 13 组 |
+| 对话 | 18 人 / 58 个话题（随剧情、线索、信任解锁） |
+| 搭档 | 9 位（随时陪解：提示、划错误项、圈关键） |
+| 审问 / 举证 | 18 段问答 / 6 次拆谎 |
+| 结局 | 16 种（含「双书」「第八声」、后日谈双结局、书中书双结局、读者双结局） |
+| 成就 | 49 项 |
+| 插画 | 20 幅程序化油画 + 18 幅肖像；宽屏两侧另有竖幅挂画 |
+| 动态 | 天气粒子、推镜、视差、专属场景插画、七种夜巡征兆 |
+| 代码 | 约 9,900 行（含数据与样式），零依赖、零构建、零联网 |
+
+## 快速开始
+
+- **玩家**：双击 `启动游戏.bat`。想放到桌面就双击 `创建桌面快捷方式.bat`。
+- **开发者**：直接双击 `index.html` 也能玩；建议用本地 HTTP 服务打开以便调试
+  （`npx serve .` 或任意静态服务器）。工程刻意使用传统 `<script>` 而非 ES Module，
+  因此 `file://` 协议下也能完整运行。
+
+## 目录结构
+
+```
+喜鹊谜案-完全版/
+├─ index.html                  页面骨架（顶栏 / 主区 / 抽屉 / 幕布 / 提示）
+├─ 启动游戏.bat                启动器（ASCII，自动寻找 Edge/Chrome，应用窗口模式）
+├─ 创建桌面快捷方式.bat        生成带图标的 .lnk
+├─ game.ico
+├─ assets/
+│  ├─ css/style.css            三幕主题、纸张质感、谜题组件、响应式
+│  └─ js/
+│     ├─ core.js               MG 命名空间：状态、存档槽、成就、音效、粒子、低语
+│     ├─ puzzles.js            PUZZLE：七种谜题的渲染与判定
+│     ├─ ui.js                 UI：封面、章节、地图、场景、对话、画册、指认、结局
+│     ├─ main.js               启动、路由、键盘、深夜成就
+│     └─ data/
+│        ├─ clues.js           CLUES / ITEMS / DEDUCE / CHARS
+│        ├─ chapters.js        ACTS / CHAPTERS
+│        ├─ scenes.js          MAPS / SCENES
+│        ├─ endings.js         ENDINGS / ACHS / GALLERY / resolveEnding
+│        ├─ dialogues.js       DIALOGUES（人物、话题、解锁条件）
+│        ├─ companions.js      COMPANIONS / MESSAGES（搭档与随时留言）
+│        └─ omens.js           OMENS（七种夜巡征兆）
+├─ assets/img/                 38 幅程序化油画（20 插画 + 18 肖像）
+├─ docs/                       项目说明、设定集、全流程攻略、更新日志
+├─ tools/
+│  ├─ validate.js              数据完整性校验（Node.js）
+│  ├─ art/generate_art.py      油画生成器（Python + Pillow + numpy）
+│  └─ create-shortcut.ps1      快捷方式脚本
+├─ 使用说明.txt
+└─ 安装指导.txt
+```
+
+## 架构要点
+
+### 1. 纯静态、零依赖
+所有脚本按顺序以传统 `<script>` 加载，共享全局词法作用域（`CHAPTERS`、`SCENES`
+等 `const` 声明可被后续脚本直接读取，但不会挂到 `window` 上——调试时需用
+`eval('CHAPTERS')`）。没有打包器、没有 CDN、没有网络请求。
+
+### 2. 数据 / 渲染分离
+`data/*.js` 只描述内容，`ui.js` 只负责呈现，`core.js` 维护状态与横切能力。
+新增内容通常只需要改数据文件。
+
+### 3. 状态
+单一状态对象，自动存档：
+
+```js
+{
+  screen, chapter, maxChapter, map, scene,
+  clues: [], items: [], flags: {}, solved: {},
+  asked: {}, liesBroken: {}, hotDone: {}, choiceMade: {},
+  explored: {}, deductions: [], accused: null, ended: null,
+  hints, startedAt, playedMs
+}
+```
+
+跨周目数据单独存放：成就、十二种结局、已见抉择、开局次数。
+
+### 4. 谜题引擎
+`PUZZLE.render(p, host, onSolved)`，支持：
+
+- `dial` 三位/四位铜转盘
+- `code` 数字锁
+- `text` 文字答案（含全角/标点归一化与备选答案）
+- `choice` 单选
+- `order` 时间线排序
+- `multi` 多选（找出 N 个异常）
+- `match` 左单据 / 右含义配对
+
+每个谜题可带 `clue`、`extraClue`、`flag`、`hints[]`。使用提示不会解锁「自信如白羽」。
+
+### 5. 推演
+`DEDUCE` 中任意两线索按无序匹配得到一条 `synth` 线索。推演结论计入线索总数，
+也是全收集成就的一部分。
+
+### 6. 举证
+审问问题可带：
+
+```js
+lie: { need: 'charcard', reveal: 'missingpage', text: '……' }
+```
+
+玩家从已入册的线索里选一条出示；选对即拆穿，获得新线索，并计入「举证如山」。
+
+### 7. 门禁
+章节可声明 `requireClues`。未满足时不会显示「继续」，而是给出缺什么、
+去哪里找的提示，并提供地图 / 线索本入口，避免软锁。
+
+### 8. 人物对话
+`dialogues.js` 中每位人物有一组 `topics`，每个话题可声明：
+
+```js
+{ id, t, need: { chapter, clue, flag, item, trust }, lines, clue, item, flag }
+```
+
+- `chapter` 比较的是 `maxChapter`（读到第几节）。
+- `trust` 由「与这个人聊过几个话题」累加，用于二段式追问。
+- 未满足的话题不显示；界面只提示"他还有 N 件事没说"。
+- 台词支持旁白、对白与 `{ whisper }` 低语三种形态。
+
+### 9. 程序化油画
+`tools/art/generate_art.py` 不读取任何素材：
+1. 先用 numpy/Pillow 合成底画（多段渐变、雾、体积光、剪影、窗光）。
+2. 对底画做结构张量分析，按局部颜色与边缘方向分层铺笔触。
+3. 压上清晰剪影与光源，再做画布纹理、龟裂、罩染、暗角与颗粒。
+4. 输出 JPEG，接入章节横幅、地图横幅、画册与人物对话立绘。
+
+画册的解锁条件写在 `endings.js` 的 `GALLERY`；立绘路径写在 `dialogues.js`。
+
+### 10. 搭档与通讯器
+- `COMPANIONS` 声明 6 位搭档的解锁条件与语气；`MESSAGES` 声明随进度出现的留言。
+- 顶栏「对话」/ `T` 打开通讯器：左侧通讯录、右侧聊天气泡、底部话题。
+  不依赖玩家当前在哪个场景，任何非封面状态都能打开。
+- 谜题底部「叫搭档」：调用 `PUZZLE` 内部的搭档面板。
+  - 「问一句 / 再问一句」按 `p.hints` 逐级给提示；
+  - 「圈出关键」按题型消除错误选项、圈出排序第一步、标记配对、
+    或说出文字/密码的第一位；
+  - 只要用过搭档，就不会再解锁「自信如白羽」。
+- 推演板也有「问问搭档」，会提示一对可用线索的方向（`why`）。
+
+### 11. 宽屏挂画
+- 屏幕 ≥1280px 时，`.side-art` 在正文左右各挂一幅竖幅油画，随 `body[data-theme]`
+  从 `SIDE_ART` 取图；宽度按 `(100vw - 980px) / 2` 自动计算，不会压到 940px 主栏。
+- 图框、竖排题签与印章由 CSS 绘制；点击调用 `openImageView()` 放大。
+- 受 `settings.art` 控制，与章节横幅、画册共用「油画插画」开关。
+- 通过 `mask-image` 做上下与靠中心两侧的渐隐，避免硬边。
+
+### 12. 后日谈 · 二〇二四
+- `CHAPTERS` 末尾追加 6 节（`act >= 6`），默认隐藏，需 `flags.after` 解锁。
+- 真结局 e6 的结局页出现「开始后日谈」，点击设置 `after` 并跳到第 25 节。
+- `accuseMode` 区分两套指认：主线的 `SUSPECTS / EVIDENCE / resolveEnding`，
+  后日谈的 `SUSPECTS2 / EVIDENCE2 / resolveEnding2`。
+- 后日谈有独立地图 `aftermath`、独立线索组 `after`、独立双结局 e11/e12。
+- 「手不释卷」在主线终章（`mainEnd`）解锁，不要求后日谈。
+
+### 13. 动态演出与夜巡
+- `FX` 是一个 canvas 粒子层，`setMode()` 支持 `rain / ash / spore / dust / birds / mote`。
+  主题只决定默认模式；后日谈通过 `updateAtmosphere()` 强制切 `dust`。
+- 章节/地图/场景横幅使用 CSS `kenburns` 推镜；`.chapter-art` 外层接收
+  `--mx/--my` 视差变量，避免和图片自身的缩放动画冲突。
+- 每个场景顶部新增 `scene-stage`：用地图油画按 `sc.x/sc.y` 裁切，作为“现场镜头”。
+- `OMENS` 七条数据在 `omens.js`；`MG.triggerOmen(id)` 写 `meta.omens`、发
+  `mg:omen` 事件、解锁 `omen1/omen7`。UI 监听事件并播放 `.ox-*` 特效。
+- `MG.scheduleHaunt()` 只在 `chapter/map/scene` 且未集齐时排下一次；
+  默认 38–55 秒第一声，之后 62–96 秒。关闭「夜巡事件」或「减少动画」即停止。
+- 设置项：`dynamic`（天气/推镜/视差）与 `omens`（夜巡）独立于 `horrorFx`。
+
+### 14. 书中书 · 一九四七
+- `CHAPTERS` 末尾再追加 6 节（`act >= 8`），需 `flags.past`；在 e11/e12 结局页翻开《鹊桥》。
+- 第三套指认：`SUSPECTS3 / EVIDENCE3 / FINAL_ACTIONS3 / resolveEnding3`，`accuseMode === '1947'`。
+- 新地图 `bridge47`、线索组 `past`、推演 `d_lu47`、双结局 e13/e14。
+- 手稿的“最后一页”由 `lastpage47` 热点在真相后补上，呼应主线“被撕掉的最后一页”。
+
+### 15. 第七个读者 · 二〇二五
+- 第四层故事接在 e13「桥下」之后：需 `flags.reader`，由结局页或章节列表进入。
+- 新地图 `library25`（3 场景）、线索组 `reader`、推演 `d_mu25`。
+- 终章 `accuse4` 使用 `EVIDENCE25 / FINAL_ACTIONS25`，不再做嫌疑人网格，
+  只在“交出残页”与“合上书”之间二选一，对应 e15/e16。
+- 这一层把“读者”本身变成案件的一部分：密室、七个名字、第七个座位。
+
+### 16. 专属场景插画与美术馆
+- `SCENE_ART` 用 `kind:id` 映射场景专属油画；`renderScene` 优先用它，
+  没有时才回退到地图画的坐标裁切。
+- 新增 8 幅场景画：夜校、印刷厂、儿童房、第七间房、阅览室、书库、旧书店、养老院。
+- `GALLERY` 从 12 幅扩到 20 幅；`checkGalleryAll()` 在所有画解锁时授予「纸上美术馆」。
+- 肖像总数 18 幅，对应 18 位可对话人物。
+
+## 扩展指南
+
+### 加一条线索
+1. 在 `clues.js` 的 `CLUES` 里加 `{ t, g, d }`，`g ∈ book|real|old|synth`。
+2. 在某个谜题 / 热点 / 问答 / 推演配方里引用它。
+3. 运行 `node tools/validate.js`，确认没有"无来源"。
+
+### 加一个场景
+在 `scenes.js` 对应地图里加 `{ name, x, y, w, h, body, hot, questions }`，
+坐标是百分比。热点 `id` 必须全局唯一，问答人物名也需唯一。
+
+### 加一个谜题
+在章节或热点上挂 `puzzle: { id, type, title, q, answer, hints, clue }`。
+`id` 全局唯一；`order` 的 `answer` 必须恰好包含 `items` 的全部 id。
+
+### 加一个结局
+1. 在 `ENDINGS` 里加 `body(ctx)`，`ctx` 提供 `flag` / `hasClue` / `hasItem`。
+2. 在 `resolveEnding` 或 `renderAccuse` 里决定触发条件。
+3. 更新 `ENDINGS` 数量相关文案（图鉴、成就阈值会自动跟随）。
+
+### 加一位可对话人物
+1. 在 `dialogues.js` 里加一个以人物名为 key 的条目（`who` 必须与场景的 `person` 一致）。
+2. 准备一张肖像放进 `assets/img/`，填到 `img`。
+3. 话题的 `need` 可以组合章节、线索、旗标、证物与信任门槛。
+4. 运行校验器，确认话题 id 唯一、引用的线索/证物存在。
+
+### 加一幅插画
+1. 在 `tools/art/generate_art.py` 里加一个 `scene_*` 函数，复用 `Base` 与 `painterly`。
+2. 输出到 `assets/img/`，在 `ACTS[].art`、`MAPS[].art`、`CHAPTERS[].art` 或
+   `GALLERY` 中引用。
+3. `GALLERY` 的 `need` 决定解锁条件。
+
+### 加一位搭档 / 一条留言
+1. 在 `companions.js` 的 `COMPANIONS` 里加 `{ who, role, img, need, greet, observe, narrow, success, fail }`。
+   `who` 必须存在于 `DIALOGUES`。
+2. 在 `MESSAGES` 里加 `{ id, who, at, need, text }`，`need` 支持章节、线索、旗标。
+3. 运行校验器，会检查立绘、条件与引用。
+
+## 校验
+
+```bash
+node tools/validate.js
+```
+
+会检查：章节/场景结构、谜题 id 唯一性与答案合法性、房间边界与重叠、
+线索来源与引用、证物来源、推演配方、章节门禁可达性、结局判定矩阵。
+
+开发期另有 jsdom 端到端测试（212 项 UI 断言 + 29 项全收集通关断言），
+不随发布包分发。
+
+## 兼容性与已知限制
+
+- 需要支持 `localStorage`、`Canvas 2D`、`Web Audio` 的现代浏览器（Edge/Chrome/Firefox/Safari）。
+- `file://` 下浏览器仍允许本地存储；若使用了严格的隐私模式可能禁用，游戏会提示改用存档码。
+- 音频需要一次用户交互后才能启动（浏览器自动播放策略）。
+- 没有外部字体与音频文件，完全离线；字体回退到系统宋体。
+- 存档与浏览器配置文件绑定，不写入游戏目录。
+
+## 版权
+
+本项目为独立同人性质创作，致敬《喜鹊谋杀案》（Magpie Murders）。
+除明确标注的致敬关系外，全部文本、人物、谜题、代码版权归本项目作者所有。
+请勿用于商业发行。

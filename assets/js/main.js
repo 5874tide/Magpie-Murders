@@ -1,0 +1,76 @@
+/* ============================================================
+   启动 main.js
+   ============================================================ */
+'use strict';
+
+(function () {
+  function boot() {
+    // 读取自动存档，但先停在封面
+    if (MG.hasAuto() && MG.loadAuto()) {
+      UI.resumeScreen = MG.state.screen;
+    }
+    MG.state.screen = 'title';
+    MG.boot();
+
+    // 深夜读者
+    const h = new Date().getHours();
+    if (h >= 0 && h < 5) MG.unlockAch('night');
+
+    UI.render();
+
+    // 键盘
+    document.addEventListener('keydown', function (e) {
+      const tag = (e.target && e.target.tagName) || '';
+      if (/INPUT|TEXTAREA|SELECT/.test(tag)) {
+        if (e.key === 'Escape') { e.target.blur(); }
+        return;
+      }
+      const drawer = document.getElementById('drawer');
+      const talk = document.getElementById('talk');
+      const chat = document.getElementById('chat');
+      const isOpen = drawer && drawer.classList.contains('open');
+      const talkOpen = talk && talk.classList.contains('open');
+      const chatOpen = chat && chat.classList.contains('open');
+      if (e.key === 'Escape') {
+        if (chatOpen) { UI.closeChat(); }
+        else if (talkOpen) { UI.closeTalk(); }
+        else if (isOpen) { UI.closeDrawer(); }
+        else if (MG.state.screen === 'scene') { MG.gotoMap(MG.state.map); }
+        return;
+      }
+      if (MG.state.screen === 'title') return;
+      const k = e.key.toLowerCase();
+      if (k === 'm') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openMapSelect(); }
+      else if (k === 'c') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openClues(); }
+      else if (k === 'i') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openItems(); }
+      else if (k === 'd') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openDeduce(); }
+      else if (k === 'g') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openGallery(); }
+      else if (k === 't') { e.preventDefault(); chatOpen ? UI.closeChat() : UI.openChat(); }
+      else if (k === 'l') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openLog(); }
+      else if (k === 'h') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openOmens(); }
+      else if (k === ' ' && !isOpen) { UI.finishType(); }
+    });
+
+    // 离开页面前保存
+    window.addEventListener('beforeunload', function () { MG.save(true); });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) MG.save(true);
+    });
+    // 定期把游玩时长写回；顺便检查深夜成就
+    setInterval(function () {
+      if (MG.state.screen !== 'title') MG.save();
+      const hh = new Date().getHours();
+      if (hh >= 0 && hh < 5) MG.unlockAch('night');
+    }, 60000);
+
+    // 首次进入的提示
+    setTimeout(function () {
+      if (!MG.hasAuto() && MG.state.screen === 'title') {
+        MG.toast('建议戴耳机。环境音由浏览器实时合成。', 4200);
+      }
+    }, 1200);
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();

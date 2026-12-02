@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="《喜鹊谜案 · 七声秘密》完全版 —— 五幕推理·解谜游戏：手稿里的凶案、听鹊轩的坠楼、一九八四年的旧账，以及十三年后的后日谈。">
+<title>喜鹊谜案 · 七声秘密 —— 完全版</title>
+<link rel="icon" href="game.ico">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body data-theme="title">
+
+<div class="stage" id="stage">
+  <canvas id="fx" aria-hidden="true"></canvas>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="vignette" aria-hidden="true"></div>
+  <aside class="side-art side-left" id="sideLeft" aria-hidden="true"></aside>
+  <aside class="side-art side-right" id="sideRight" aria-hidden="true"></aside>
+
+  <div class="shell" id="shell">
+    <header class="topbar" id="topbar" hidden>
+      <div class="brandblock">
+        <span class="brand-mark" aria-hidden="true">✦</span>
+        <span class="brand-name">喜鹊谜案</span>
+        <span class="layer-tag" id="layerTag">序章</span>
+      </div>
+      <div class="top-actions" id="topActions">
+        <button class="chip" data-act="clues" title="线索本 (C)">线索<span class="badge" id="badgeClues">0</span></button>
+        <button class="chip" data-act="items" title="证物 (I)">证物<span class="badge" id="badgeItems">0</span></button>
+        <button class="chip" data-act="deduce" title="推演 (D)">推演<span class="badge" id="badgeDeduce">0</span></button>
+        <button class="chip" data-act="chars" title="人物">人物</button>
+        <button class="chip" data-act="chat" title="随时对话 (T)">对话<span class="badge" id="badgeChat">0</span></button>
+        <button class="chip" data-act="map" title="地图 (M)">地图</button>
+        <button class="chip" data-act="chapters" title="章节">章节</button>
+        <button class="chip" data-act="ach" title="成就">成就</button>
+        <button class="chip" data-act="ends" title="结局图鉴">结局</button>
+        <button class="chip" data-act="omens" title="夜巡手记 (H)">夜巡<span class="badge" id="badgeOmens">0</span></button>
+        <button class="chip" data-act="gallery" title="画册">画册</button>
+        <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
+        <button class="chip icon" data-act="settings" title="设置">⚙</button>
+      </div>
+    </header>
+
+    <main id="main" aria-live="polite"></main>
+
+    <footer class="footbar" id="footbar" hidden>
+      <span>单击正文可跳过打字动画</span>
+      <span class="dot">·</span>
+      <span><kbd>M</kbd> 地图 <kbd>C</kbd> 线索 <kbd>Esc</kbd> 关闭</span>
+      <span class="saveflag" id="saveFlag">已自动存档</span>
+    </footer>
+  </div>
+</div>
+
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="档案面板">
+  <div class="drawer-panel paper" id="drawerBody"></div>
+</div>
+
+<div class="talk" id="talk" role="dialog" aria-modal="true" aria-label="人物对话">
+  <div class="talk-panel paper" id="talkBody"></div>
+</div>
+
+<div class="chat" id="chat" role="dialog" aria-modal="true" aria-label="随时对话">
+  <div class="chat-panel paper" id="chatBody"></div>
+</div>
+
+<div class="whisper" id="whisper" aria-live="polite"></div>
+<div class="scare" id="scare" aria-hidden="true"></div>
+<div class="omen-fx" id="omenFx" aria-hidden="true"></div>
+
+<div class="curtain" id="curtain" aria-hidden="true">
+  <div class="curtain-inner">
+    <div class="curtain-act" id="curtainAct"></div>
+    <div class="curtain-line" id="curtainLine"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"></div>
+<div class="achpop" id="achpop" role="status"></div>
+
+<noscript><p style="color:#cfc0a5;text-align:center;padding:40px">本游戏需要启用 JavaScript。</p></noscript>
+
+<script src="assets/js/core.js"></script>
+<script src="assets/js/data/clues.js"></script>
+<script src="assets/js/data/chapters.js"></script>
+<script src="assets/js/data/scenes.js"></script>
+<script src="assets/js/data/endings.js"></script>
+<script src="assets/js/data/dialogues.js"></script>
+<script src="assets/js/data/companions.js"></script>
+<script src="assets/js/data/omens.js"></script>
+<script src="assets/js/puzzles.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/main.js"></script>
+</body>
+</html>

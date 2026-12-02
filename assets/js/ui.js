@@ -1,0 +1,1951 @@
+/* ============================================================
+   界面层 ui.js
+   ============================================================ */
+'use strict';
+
+const UI = (function () {
+  const esc = MG.esc;
+  let typeTimers = [];
+  let lastRunAt = null;
+
+  /* 宽屏两侧的挂画：随幕更换 */
+  const SIDE_ART = {
+    book: [
+      { gid: 'manor', cap: '《鹊影山庄 · 雨夜》', quote: '六见喜鹊血染衣', pos: '50% 42%' },
+      { gid: 'seven', cap: '《七座石像》', quote: '若我出事，去问账', pos: '50% 55%' }
+    ],
+    real: [
+      { gid: 'villa', cap: '《听鹊轩 · 雾》', quote: '别信遗书', pos: '50% 40%' },
+      { gid: 'hall', cap: '《大厅 · 七支烛》', quote: '只有时间不说谎', pos: '50% 50%' }
+    ],
+    old: [
+      { gid: 'stairs84', cap: '《十三级》', quote: '第三级', pos: '50% 45%' },
+      { gid: 'seven', cap: '《七座石像》', quote: '何秀云 · 1984', pos: '50% 55%' }
+    ],
+    nightmare: [
+      { gid: 'corridor', cap: '《七扇门》', quote: '莫作声', pos: '50% 50%' },
+      { gid: 'mirror', cap: '《镜室》', quote: '别读下去', pos: '50% 45%' }
+    ],
+    after: [
+      { gid: 'ruin', cap: '《拆迁 · 第七只喜鹊》', quote: '墙里有东西', pos: '50% 55%' },
+      { gid: 'stairs84', cap: '《梧桐巷13号》', quote: '第三级', pos: '50% 45%' }
+    ],
+    past: [
+      { gid: 'bridge', cap: '《鹊桥 · 断桥》', quote: '断口朝上', pos: '50% 48%' },
+      { gid: 'stairs84', cap: '《十三级》', quote: '第三级', pos: '50% 45%' }
+    ],
+    reader: [
+      { gid: 'library', cap: '《七月的读书会》', quote: '第七个座位', pos: '50% 55%' },
+      { gid: 'ruin', cap: '《拆迁 · 第七只喜鹊》', quote: '墙里有东西', pos: '50% 55%' }
+    ]
+  };
+
+  /* 专属场景插画：没有的就继续裁地图 */
+  const SCENE_ART = {
+    'book:hall2': 'assets/img/hall.jpg',
+    'book:garden2': 'assets/img/seven.jpg',
+    'old:classroom': 'assets/img/classroom.jpg',
+    'old:press': 'assets/img/press.jpg',
+    'old:stairwell': 'assets/img/stairs84.jpg',
+    'nightmare:corridor7': 'assets/img/corridor.jpg',
+    'nightmare:waxroom': 'assets/img/wax.jpg',
+    'nightmare:mirrorroom': 'assets/img/mirror.jpg',
+    'nightmare:childroom': 'assets/img/childroom.jpg',
+    'nightmare:stairs13': 'assets/img/stairs84.jpg',
+    'nightmare:room7': 'assets/img/room7.jpg',
+    'aftermath:bookshop': 'assets/img/bookshop.jpg',
+    'aftermath:carehome': 'assets/img/carehome.jpg',
+    'library25:reading': 'assets/img/reading.jpg',
+    'library25:stack': 'assets/img/stack.jpg',
+    'bridge47:bridgehead': 'assets/img/bridge.jpg'
+  };
+
+  function updateAtmosphere() {
+    const S = MG.state;
+    const ch = CHAPTERS[S.chapter];
+    let mode = 'mote';
+    if (S.screen === 'title') mode = 'birds';
+    else if (S.map === 'library25' || (ch && ch.act >= 10)) mode = 'rain';
+    else if (S.map === 'aftermath' || (ch && ch.act === 6 || ch && ch.act === 7)) mode = 'dust';
+    else if (S.map === 'bridge47' || (ch && ch.act >= 8)) mode = 'ash';
+    else if (document.body.dataset.theme === 'real') mode = 'rain';
+    else if (document.body.dataset.theme === 'old') mode = 'ash';
+    else if (document.body.dataset.theme === 'nightmare') mode = 'spore';
+    MG.FX.setMode(mode);
+  }
+
+  function updateSideArt() {
+    const left = document.getElementById('sideLeft');
+    const right = document.getElementById('sideRight');
+    if (!left || !right) return;
+    const theme = document.body.dataset.theme || 'book';
+    const reader = (MG.state.chapter || 0) >= 37 || MG.state.map === 'library25';
+    const past = !reader && ((MG.state.chapter || 0) >= 31 || MG.state.map === 'bridge47');
+    const post = !past && !reader && ((MG.state.chapter || 0) >= 25 || MG.state.map === 'aftermath');
+    const pair = reader ? SIDE_ART.reader : past ? SIDE_ART.past : post ? SIDE_ART.after : SIDE_ART[theme];
+    const show = MG.settings.art && !!pair && MG.state.screen !== 'title';
+    left.style.display = show ? '' : 'none';
+    right.style.display = show ? '' : 'none';
+    if (!show) return;
+    [[left, pair[0]], [right, pair[1]]].forEach(function (it) {
+      const el = it[0], item = it[1];
+      const g = GALLERY.filter(x => x.id === item.gid)[0];
+      if (!g) { el.innerHTML = ''; return; }
+      el.innerHTML =
+        '<div class="sa-frame" role="button" tabindex="0" data-gid="' + esc(item.gid) + '" ' +
+        'aria-label="放大插画 ' + esc(item.cap) + '">' +
+        '<img src="' + esc(g.src) + '" alt="" style="object-position:' + esc(item.pos || '50% 50%') + '">' +
+        '<div class="sa-quote">' + esc(item.quote) + '</div>' +
+        '<div class="sa-cap">' + esc(item.cap) + '</div>' +
+        '<div class="sa-seal">七</div>' +
+        '</div>';
+      const frame = el.querySelector('.sa-frame');
+      frame.onclick = function () { openImageView(item.gid); };
+      frame.onkeydown = function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); frame.click(); }
+      };
+    });
+  }
+
+  /* ---------------- 通用 ---------------- */
+  function paras(list, opts) {
+    opts = opts || {};
+    return (list || []).map(function (p, i) {
+      const delay = 'style="animation-delay:' + (i * 0.1).toFixed(2) + 's"';
+      if (p && typeof p === 'object') {
+        if (p.quote) return '<p class="quote" ' + delay + '>' + esc(Array.isArray(p.quote) ? p.quote.join('\n') : p.quote) + '</p>';
+        if (p.note) return '<p class="note" ' + delay + '>' + esc(p.note) + '</p>';
+        if (p.letter) return '<p class="letter" ' + delay + '>' + esc(p.letter) + '</p>';
+        if (p.dossier) return '<p class="dossier" ' + delay + '>' + esc(p.dossier) + '</p>';
+        if (p.annotation) return '<p class="annotation" ' + delay + '>' + esc(p.annotation) + '</p>';
+      }
+      return '<p ' + delay + '>' + esc(p) + '</p>';
+    }).join('');
+  }
+
+  function typewrite(root) {
+    clearType();
+    const st = MG.settings;
+    if (!st.typewriter || st.reduceMotion || st.speed >= 4) return;
+    const speed = st.speed <= 1 ? 26 : st.speed === 2 ? 15 : 8;
+    const ps = root.querySelectorAll('.paras > p');
+    Array.prototype.forEach.call(ps, function (p, idx) {
+      if (p.classList.contains('annotation')) return;
+      const full = p.textContent;
+      if (!full) return;
+      p.dataset.full = full;
+      p.textContent = '';
+      p.classList.add('typing');
+      let pos = 0;
+      const timer = setInterval(function () {
+        pos = Math.min(full.length, pos + (speed <= 8 ? 2 : 1));
+        p.textContent = full.slice(0, pos);
+        if (pos >= full.length) {
+          clearInterval(timer);
+          p.textContent = full;
+          p.classList.remove('typing');
+        }
+      }, speed);
+      typeTimers.push(timer);
+    });
+  }
+  function clearType() {
+    typeTimers.forEach(clearInterval);
+    typeTimers = [];
+    MG.$$('.paras > p.typing').forEach(function (p) {
+      if (p.dataset.full) p.textContent = p.dataset.full;
+      p.classList.remove('typing');
+    });
+  }
+  function finishType() {
+    const running = typeTimers.length > 0;
+    clearType();
+    return running;
+  }
+
+  /* ---------------- 顶栏 ---------------- */
+  function updateChrome() {
+    const S = MG.state;
+    const isTitle = S.screen === 'title';
+    const top = document.getElementById('topbar');
+    const foot = document.getElementById('footbar');
+    if (top) top.hidden = isTitle;
+    if (foot) foot.hidden = isTitle;
+    if (isTitle) return;
+    const p = MG.progress();
+    const set = function (id, v) { const e = document.getElementById(id); if (e) e.textContent = v; };
+    set('badgeClues', p.clues + '/' + p.totalClues);
+    set('badgeItems', p.items + '/' + p.totalItems);
+    set('badgeDeduce', MG.deduceAvailable());
+    set('badgeChat', MG.chatUnread());
+    set('badgeOmens', MG.omenCount());
+    const tag = document.getElementById('layerTag');
+    if (tag) {
+      let text = '序章';
+      if (S.screen === 'chapter' && CHAPTERS[S.chapter]) text = CHAPTERS[S.chapter].actTitle || CHAPTERS[S.chapter].title;
+      else if (S.screen === 'map') text = MAPS[S.map] ? MAPS[S.map].layer + ' · ' + MAPS[S.map].name : '地图';
+      else if (S.screen === 'scene') text = S.map ? MAPS[S.map].layer + ' · 勘查中' : '勘查';
+      else if (S.screen === 'ending') text = S.ended ? '终幕 · 已落幕' : '终幕 · 指认';
+      tag.textContent = text;
+    }
+  }
+
+  /* ---------------- 标题页 ---------------- */
+  function magpieSVG() {
+    return '<div class="magpie-wrap">' +
+      '<svg class="magpie" viewBox="0 0 180 150" fill="none" aria-hidden="true">' +
+      '<defs><linearGradient id="mgBody" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#1b1412"/><stop offset=".55" stop-color="#0d0908"/><stop offset="1" stop-color="#241116"/>' +
+      '</linearGradient><linearGradient id="mgWing" x1="0" y1="0" x2="1" y2="1">' +
+      '<stop offset="0" stop-color="#2a1d24"/><stop offset="1" stop-color="#0a0707"/>' +
+      '</linearGradient></defs>' +
+      '<ellipse cx="90" cy="138" rx="52" ry="6" fill="#000" opacity=".45"/>' +
+      '<path d="M28 98 C14 78 24 50 48 44 C66 39 84 45 96 58 C116 36 150 30 166 44 C178 55 174 70 160 73 C148 76 136 69 126 76 C138 84 146 96 138 108 C129 121 109 120 99 110 C88 121 68 127 53 119 C39 112 34 106 28 98 Z" fill="url(#mgBody)"/>' +
+      '<path d="M62 62 C78 50 96 54 106 66 C96 78 84 92 74 102 C60 96 54 82 56 72 Z" fill="url(#mgWing)" opacity=".95"/>' +
+      '<path d="M108 66 C124 52 150 46 162 52 C152 62 138 72 126 78 Z" fill="#2f2029"/>' +
+      '<path d="M163 47 L181 52 L164 59 Z" fill="#b08d57"/>' +
+      '<path d="M166 47 L181 52" stroke="#e0c48c" stroke-width="1" stroke-linecap="round"/>' +
+      '<circle class="eye" cx="152" cy="53" r="3.1" fill="#c82020"/>' +
+      '<circle cx="152" cy="53" r="1.1" fill="#ffb0a0"/>' +
+      '<path d="M66 118 L62 136 M84 120 L88 138 M104 114 L109 133" stroke="#0a0707" stroke-width="3.4" stroke-linecap="round"/>' +
+      '<path d="M62 136 L54 139 M88 138 L96 140 M109 133 L117 136" stroke="#0a0707" stroke-width="2.2" stroke-linecap="round"/>' +
+      '<path d="M30 94 L14 86 M33 101 L16 100" stroke="#b08d57" stroke-width="1.6" stroke-linecap="round" opacity=".7"/>' +
+      '<path d="M118 110 C128 116 138 118 150 115" stroke="#5c1010" stroke-width="1.2" opacity=".8"/>' +
+      '<path d="M150 115 L150 121" stroke="#8f1414" stroke-width="2.4" stroke-linecap="round"/>' +
+      '</svg></div>';
+  }
+
+  function renderTitle() {
+    MG.setTheme('title');
+    const p = MG.progress();
+    const hasSave = MG.hasAuto();
+    document.getElementById('main').innerHTML =
+      '<div class="paper title-screen">' +
+      '<div class="title-art"><div class="halo"></div>' +
+      magpieSVG() +
+      '<h1 class="title-main"><span class="drip">喜鹊谜案</span></h1>' +
+      '<div class="title-sub">七 声 秘 密</div>' +
+      '<div class="title-rule"><i></i><b>✦</b><i></i></div>' +
+      '<div class="title-blurb">一部缺了最后一章的手稿。<br>一场被写成自杀的坠楼。<br>一桩隔了二十七年的旧账。<br>编辑沈知夏决定：无论用什么办法，读完这本书。</div>' +
+      '<div class="title-seal">七</div>' +
+      '</div>' +
+      '<div class="title-menu">' +
+      '<div class="menu-label">完 全 版 · 四 十 一 节 · 二 十 幅 插 画</div>' +
+      (hasSave
+        ? '<button class="menu-btn primary" id="tContinue">继续上次进度<span class="sub">' + esc(resumeLabel()) + '</span></button>' +
+        '<button class="menu-btn" id="tNew">重新翻开这本书<span class="sub">新游戏 · 保留成就与图鉴</span></button>'
+        : '<button class="menu-btn primary" id="tNew">翻开这本书<span class="sub">新游戏</span></button>') +
+      '<button class="menu-btn ghosty" id="tLoad">读取存档<span class="sub">三个存档位 · 存档码</span></button>' +
+      '<button class="menu-btn ghosty" id="tSet">设置<span class="sub">音效 · 打字机 · 动画</span></button>' +
+      '<button class="menu-btn ghosty" id="tGallery">结局图鉴<span class="sub">' + p.endings + ' / ' + p.totalEndings + ' 已见证</span></button>' +
+      '<button class="menu-btn ghosty" id="tArt">画册<span class="sub">程序化油画 · 随进度解锁</span></button>' +
+      '<button class="menu-btn ghosty" id="tAbout">关于这本书<span class="sub">制作与致敬</span></button>' +
+      '<div class="title-stats">' +
+      '<div><b>' + p.clues + '</b><span>线索 / ' + p.totalClues + '</span></div>' +
+      '<div><b>' + p.ach + '</b><span>成就 / ' + p.totalAch + '</span></div>' +
+      '<div><b>' + p.endings + '</b><span>结局 / ' + p.totalEndings + '</span></div>' +
+      '</div>' +
+      '<div class="title-credit">灵感致敬 安东尼·霍洛维茨《喜鹊谋杀案》<br>本作剧情、人物与谜题均为独立创作</div>' +
+      '</div></div>';
+
+    const startNew = function () {
+      if (hasSave && !confirm('重新开始会覆盖当前自动存档（成就与结局图鉴保留）。确定吗？')) return;
+      const hadEnd = Object.keys(MG.meta.ends || {}).length > 0;
+      MG.startNew();
+      if (hadEnd) MG.unlockAch('reread');
+      MG.AUD.sfx('page');
+    };
+    const bc = document.getElementById('tContinue');
+    if (bc) bc.onclick = function () {
+      resumeGame();
+    };
+    document.getElementById('tNew').onclick = startNew;
+    document.getElementById('tLoad').onclick = openSlots;
+    document.getElementById('tSet').onclick = openSettings;
+    document.getElementById('tGallery').onclick = openEnds;
+    document.getElementById('tArt').onclick = openGallery;
+    document.getElementById('tAbout').onclick = openAbout;
+    MG.AUD.sfx('page');
+  }
+
+  function resumeLabel() {
+    if (!MG.hasAuto()) return '尚未开始';
+    const S = MG.state;
+    return (CHAPTERS[S.chapter] ? (CHAPTERS[S.chapter].actTitle || '第 ' + (S.chapter + 1) + ' 章') : '继续');
+  }
+
+  let resumeScreen = null;
+
+  function resumeGame() {
+    if (resumeScreen === 'ending' || MG.state.ended) { MG.go('ending'); return; }
+    if (resumeScreen === 'map') { MG.go('map'); return; }
+    if (resumeScreen === 'scene') { MG.go('scene'); return; }
+    MG.go('chapter', { chapter: MG.state.chapter || 0 });
+  }
+
+  /* ---------------- 章节 ---------------- */
+  function renderChapter(i) {
+    const ch = CHAPTERS[i];
+    if (!ch) { MG.go('title'); return; }
+    if (ch.act >= 10 && !MG.flag('reader')) {
+      MG.setTheme('real');
+      document.getElementById('main').innerHTML =
+        '<div class="paper chapter"><div class="kicker">第七个读者 · 未开始</div><h2>读书会还没开始</h2>' +
+        '<p class="note">第七期读书会，在《鹊桥》出版一年之后。\n先在书中书里走到「桥下」，让那本书真正出版。</p>' +
+        '<div class="actions"><button class="btn" id="backHome">回到封面</button>' +
+        '<button class="btn ghost small" id="backChapters">章节列表</button></div></div>';
+      document.getElementById('backHome').onclick = function () { MG.go('title'); };
+      document.getElementById('backChapters').onclick = openChapters;
+      return;
+    }
+    if (ch.act >= 8 && !MG.flag('past')) {
+      MG.setTheme('old');
+      document.getElementById('main').innerHTML =
+        '<div class="paper chapter"><div class="kicker">书中书 · 未翻开</div><h2>这一页还没翻</h2>' +
+        '<p class="note">《鹊桥》夹在铁盒最底下。\n先走完二〇二四年的后日谈，再回来读它。</p>' +
+        '<div class="actions"><button class="btn" id="backHome">回到封面</button>' +
+        '<button class="btn ghost small" id="backChapters">章节列表</button></div></div>';
+      document.getElementById('backHome').onclick = function () { MG.go('title'); };
+      document.getElementById('backChapters').onclick = openChapters;
+      return;
+    }
+    if (ch.act >= 6 && !MG.flag('after')) {
+      MG.setTheme('book');
+      document.getElementById('main').innerHTML =
+        '<div class="paper chapter"><div class="kicker">后日谈 · 未解锁</div><h2>这一页还没写</h2>' +
+        '<p class="note">后日谈要在真相之后才会出现。\n先在终章指认凶手，抵达「双书」结局，再回来。</p>' +
+        '<div class="actions"><button class="btn" id="backHome">回到封面</button>' +
+        '<button class="btn ghost small" id="backChapters">章节列表</button></div></div>';
+      document.getElementById('backHome').onclick = function () { MG.go('title'); };
+      document.getElementById('backChapters').onclick = openChapters;
+      return;
+    }
+    MG.setTheme(MG.themeFor(ch.layer));
+    const S = MG.state;
+    if (i > (S.maxChapter || 0)) S.maxChapter = i;
+    (ch.unlock || []).forEach(function (f) { MG.setFlag(f); });
+    if (ch.mainEnd) MG.unlockAch('chapters');
+    if (ch.act >= 6) { MG.setFlag('after'); MG.unlockAch('return24'); }
+    if (ch.act >= 8) { MG.setFlag('past'); MG.unlockAch('past'); }
+    if (ch.act >= 10) { MG.setFlag('reader'); MG.unlockAch('reader25'); }
+    if (ch.layer === 'old') MG.unlockAch('act3');
+    if (ch.accuse) S.accuseMode = 'main';
+    if (ch.accuse2) S.accuseMode = 'after';
+    if (ch.accuse3) S.accuseMode = '1947';
+    if (ch.accuse4) S.accuseMode = '2025';
+
+    if (ch.interlude) { renderInterlude(ch); return; }
+
+    const missing = (ch.requireClues || []).filter(function (c) { return !MG.hasClue(c); });
+    const solvedPz = ch.puzzle && MG.solved(ch.puzzle.id);
+    const act = ACTS[ch.act] || {};
+    const artSrc = ch.art || act.art;
+    const artHtml = (MG.settings.art && artSrc)
+      ? '<div class="chapter-art"><img src="' + esc(artSrc) + '" alt="">' +
+      '<span class="frameline">' + esc(act.no || '') + '</span>' +
+      '<span class="cap">' + esc(act.artCap || '') + '</span></div>'
+      : '';
+    if (ch.act === 4 && !MG.flag('entered_nightmare')) {
+      MG.setFlag('entered_nightmare');
+      MG.unlockAch('nightmare');
+      setTimeout(function () { MG.scare('assets/img/corridor.jpg', 520); }, 260);
+      setTimeout(function () { MG.whisper('……沈知夏。'); }, 1100);
+    }
+    const main = document.getElementById('main');
+    main.innerHTML =
+      '<div class="paper chapter" id="chPaper">' +
+      artHtml +
+      '<div class="kicker">' + esc(ch.actTitle || '') + '</div>' +
+      '<h2>' + esc(ch.title) + '</h2>' +
+      (ch.sub ? '<div class="actline">' + esc(ch.sub) + '</div>' : '') +
+      '<div class="paras">' + paras(ch.paras) + '</div>' +
+      (MG.settings.annotations && ch.annotation ? '<p class="annotation">' + esc(ch.annotation) + '</p>' : '') +
+      (ch.puzzle && !solvedPz && !missing.length ? '<div id="puzzleBox"></div>' :
+        (ch.puzzle && solvedPz ? '<div class="feedback ok" style="margin-top:20px">✓ 谜题已解开 · ' + esc(ch.puzzle.title.replace('谜题 · ', '')) + '</div>' : '')) +
+      '<div id="chActions"></div>' +
+      '</div>';
+
+    (ch.paras || []).forEach(function (p) {
+      if (typeof p === 'string') MG.log(p, '第 ' + (i + 1) + ' 章');
+      else if (p.quote) MG.log(Array.isArray(p.quote) ? p.quote.join('') : p.quote, '引文');
+      else if (p.letter) MG.log(p.letter, '信');
+    });
+
+    const paper = document.getElementById('chPaper');
+    if (paper) paper.onclick = function (e) {
+      if (e.target.closest('button, input, .puzzle, .opt, select, textarea')) return;
+      finishType();
+    };
+    typewrite(paper);
+
+    const actions = document.getElementById('chActions');
+    if (missing.length) {
+      renderGate(actions, ch, missing);
+      return;
+    }
+    if (ch.accuse || ch.accuse2 || ch.accuse3 || ch.accuse4) {
+      actions.innerHTML = '<div class="actions"><button class="btn" id="btnAccuse">写 下 结 论</button>' +
+        '<button class="btn ghost small" id="btnMapLast">再查一查</button></div>';
+      document.getElementById('btnAccuse').onclick = function () {
+        MG.AUD.sfx('whoosh');
+        S.accuseMode = ch.accuse4 ? '2025' : ch.accuse3 ? '1947' : ch.accuse2 ? 'after' : 'main';
+        MG.go('ending', { accused: 'pending', ended: null, accuseMode: S.accuseMode });
+      };
+      document.getElementById('btnMapLast').onclick = function () { openMapSelect(); };
+      return;
+    }
+    if (ch.puzzle && !solvedPz) {
+      renderPuzzleBox(ch.puzzle, actions);
+      return;
+    }
+    if (ch.choices && S.choiceMade['c' + i] === undefined) {
+      renderChoices(ch.choices, i, actions);
+      return;
+    }
+    if (ch.choices && S.choiceMade['c' + i] !== undefined) {
+      const c = ch.choices[S.choiceMade['c' + i]];
+      actions.innerHTML = '<div class="reply">' + c.reply.map(function (r) { return '<p>' + esc(r) + '</p>'; }).join('') + '</div><div class="actions" id="afterChoice"></div>';
+      renderNextButtons(document.getElementById('afterChoice'), ch, i);
+      return;
+    }
+    renderNextButtons(actions, ch, i);
+  }
+
+  function renderGate(box, ch, missing) {
+    const names = missing.map(function (id) { return '「' + (CLUES[id] ? CLUES[id].t : id) + '」'; }).join('、');
+    box.innerHTML =
+      '<div class="puzzle" style="border-color:rgba(168,135,78,.45)">' +
+      '<h3><span class="pzicon">⚿</span>还差一步</h3>' +
+      '<p style="font-size:14.5px;line-height:2">这一章要等 ' + esc(names) + ' 到手，才写得下去。</p>' +
+      '<p style="font-size:13px;line-height:2;color:var(--warn)">' + esc(ch.lockHint || '回到地图，再找一找。') + '</p>' +
+      '<div class="actions"><button class="btn small" id="gateMap">打开地图</button>' +
+      '<button class="btn ghost small" id="gateClues">翻开线索本</button>' +
+      '<button class="btn ghost small" id="gateChapters">回到章节</button></div></div>';
+    document.getElementById('gateMap').onclick = openMapSelect;
+    document.getElementById('gateClues').onclick = openClues;
+    document.getElementById('gateChapters').onclick = openChapters;
+  }
+
+  function renderPuzzleBox(p, actions) {
+    let holder = document.getElementById('puzzleBox');
+    if (!holder) {
+      holder = document.createElement('div');
+      holder.id = 'puzzleBox';
+      actions.parentNode.insertBefore(holder, actions);
+    }
+    PUZZLE.render(p, holder, function () {
+      renderChapter(MG.state.chapter);
+    });
+    actions.innerHTML = '<div style="font-size:11.5px;color:var(--ink-dim);letter-spacing:1px;margin-top:18px">解开谜题后，故事会继续。</div>';
+  }
+
+  function renderChoices(choices, i, box) {
+    const S = MG.state;
+    box.innerHTML = '<div class="choice-intro">—— 你 的 选 择 ——</div><div class="choices">' +
+      choices.map(function (c, k) {
+        return '<button class="opt" data-i="' + k + '">' + esc(c.t) + '</button>';
+      }).join('') + '</div>';
+    MG.$$('.opt', box).forEach(function (b) {
+      b.onclick = function () {
+        const k = +b.dataset.i;
+        const c = choices[k];
+        S.choiceMade['c' + i] = k;
+        MG.setFlag(c.set);
+        if (c.set === 'answered') MG.unlockAch('answered');
+        if (c.set === 'hush') MG.unlockAch('hush');
+        if (c.clue) MG.addClue(c.clue);
+        MG.recordChoice('ch' + i, k);
+        MG.AUD.sfx('page');
+        MG.save(true);
+        MG.log('【抉择】' + c.t, '你的选择');
+        const parent = box;
+        parent.innerHTML = '<div class="reply">' + c.reply.map(function (r) { return '<p>' + esc(r) + '</p>'; }).join('') +
+          '</div><div class="actions" id="afterChoice"></div>';
+        renderNextButtons(document.getElementById('afterChoice'), CHAPTERS[i], i);
+      };
+    });
+  }
+
+  function renderNextButtons(box, ch, i) {
+    if (!box) return;
+    let html = '';
+    if (ch.explore) html += '<button class="btn" id="btnExplore">' + (ch.explore === 'old' ? '走进一九八四 · 地图' : '勘查' + (MAPS[ch.explore] ? MAPS[ch.explore].name : '现场') + ' · 地图') + '</button>';
+    const last = i >= CHAPTERS.length - 1;
+    html += '<button class="btn ' + (ch.explore ? 'ghost' : '') + '" id="btnNext">' + (last ? '写下结论 →' : '继续 →') + '</button>';
+    if (i > 0) html += '<button class="btn ghost small" id="btnBackCh">上一章</button>';
+    box.innerHTML = html;
+    if (ch.explore) document.getElementById('btnExplore').onclick = function () {
+      MG.AUD.sfx('whoosh');
+      MG.gotoMap(ch.explore);
+    };
+    document.getElementById('btnNext').onclick = function () {
+      MG.AUD.sfx('page');
+      if (last) MG.go('ending', { accused: 'pending', ended: null });
+      else {
+        const nx = i + 1;
+        MG.transition(CHAPTERS[nx].actTitle || '', CHAPTERS[nx].title || '', function () {
+          MG.nextChapter();
+        });
+      }
+    };    const bb = document.getElementById('btnBackCh');
+    if (bb) bb.onclick = function () { MG.gotoChapter(i - 1); };
+  }
+
+  function renderInterlude(ch) {
+    MG.setTheme(ch.act === 10 ? 'real' : ch.act === 8 ? 'old' : ch.act === 6 ? 'real' : ch.act === 3 ? 'real' : ch.act === 2 ? 'old' : ch.act === 1 ? 'real' : 'book');
+    const act = ACTS[ch.act] || ACTS[1];
+    const title = ch.act === 10 ? '二〇二五' : ch.act === 8 ? '一九四七' : ch.act === 6 ? '二〇二四' : ch.act === 3 ? '醒' : ch.act === 2 ? '旧 档' : '书 外';
+    const sub = ch.act === 10 ? '青梧镇 · 图书馆' : ch.act === 8 ? '鹊桥镇 · 断桥' : ch.act === 6 ? '十三年后 · 青梧镇' : ch.act === 3 ? '听鹊轩 · 03:33' : ch.act === 2 ? '一九八四 · 青梧镇' : '二〇一一 · 听鹊轩';
+    const body = ch.act === 10
+      ? '《鹊桥》出版一年后，青梧镇图书馆重新开了门。\n旧粮仓改成阅览室，七把椅子，七盏灯。\n第七期读书会，第七个读者叫沈晚。\n她在邀请函背面写：「沈老师，我找到了一页不是印出来的纸。」'
+      : ch.act === 8
+        ? '二〇二四年的铁盒最底下，压着一本更旧的手稿。\n封皮上写着「鹊桥」，扉页写着「民国三十六年，何鹊记」。\n何鹊，就是阿鹊。何秀云的母亲。\n你翻开第一页。雨声从纸里落下来。'
+        : ch.act === 6
+          ? '十三年后，青梧镇要修水库。\n梧桐巷13号在拆迁名单上，施工队已经进场。\n一个叫陈默的工头给你寄来一页纸，纸上有何秀云的字。\n你把那页纸放进包里，买了一张回青梧镇的票。'
+          : ch.act === 3
+            ? '你从一九八四年的雨里抬起头。窗外的天已经黑透了，手边的茶凉成一块铁。\n你把最后一章压在枕头底下，和衣躺下。\n三点三十三分，你被翻书的声音吵醒。'
+            : ch.act === 2
+              ? '你把手稿翻到最后一页。在「一九八四年」五个字下面，岳鸣山画了一条很轻的线。\n现在你知道了：这本书不是一本。它是两本，一本压着另一本。'
+              : '书里的白羽停在最要紧的一句话上。书外，一个七十岁的老人从阳台上落下去。\n你合上手稿，听见自己的心跳。这不是一本书的结局，这是一封遗书的开头。';
+    document.getElementById('main').innerHTML =
+      '<div class="paper interlude">' +
+      '<div class="act-no">' + esc(act.no) + ' · ' + esc(ch.title) + '</div>' +
+      '<h2>' + esc(title) + '</h2>' +
+      '<div class="isub">' + esc(sub) + '</div>' +
+      '<div class="irule"></div>' +
+      '<p style="white-space:pre-line">' + esc(body) + '</p>' +
+      '<div class="actions center" style="margin-top:28px"><button class="btn" id="btnNext">继续 →</button></div>' +
+      '</div>';
+    document.getElementById('btnNext').onclick = function () {
+      MG.AUD.sfx('page');
+      MG.transition('', '', function () { MG.nextChapter(); });
+    };
+    MG.log(body, '幕间');
+  }
+
+  /* ---------------- 地图 ---------------- */
+  const ROOM_TAGS = { locked: '⚿ 未解锁', done: '已勘查', open: '可进入' };
+
+  function roomLocked(kind, id, sc) {
+    if (sc.needItem && !MG.hasItem(sc.needItem)) return true;
+    if (sc.locked && !(sc.needItem && MG.hasItem(sc.needItem))) return true;
+    if (sc.needChapter && (MG.state.maxChapter || 0) < sc.needChapter) return true;
+    if (sc.needClue && !MG.hasClue(sc.needClue)) return true;
+    return false;
+  }
+
+  function renderMap(kind) {
+    kind = kind || MG.state.map || 'book';
+    MG.state.map = kind;
+    const map = MAPS[kind];
+    if (!map) { MG.go('chapter'); return; }
+    if (!MG.flag(map.flag)) {
+      document.getElementById('main').innerHTML = '<div class="paper chapter"><div class="kicker">地图</div><h2>' + esc(map.name) + '</h2>' +
+        '<p class="note">这张地图还没有向你打开。继续读下去，它会自己出现。</p><div class="actions"><button class="btn" id="lmBack">回到正文章</button></div></div>';
+      document.getElementById('lmBack').onclick = function () { MG.go('chapter'); };
+      return;
+    }
+    MG.setTheme(map.theme);
+    const scenes = SCENES[kind];
+    const ids = Object.keys(scenes);
+    const done = ids.filter(function (id) { return MG.sceneDone(kind, id); }).length;
+    const rooms = ids.map(function (id, idx) {
+      const sc = scenes[id];
+      const locked = roomLocked(kind, id, sc);
+      const isDone = MG.sceneDone(kind, id);
+      const tag = locked ? ROOM_TAGS.locked : isDone ? ROOM_TAGS.done : ROOM_TAGS.open;
+      return '<div class="room ' + (locked ? 'locked ' : '') + (isDone ? 'done ' : '') + (sc.person ? 'person ' : '') + '" ' +
+        'style="left:' + sc.x + '%;top:' + sc.y + '%;width:' + sc.w + '%;height:' + sc.h + '%" ' +
+        'data-id="' + id + '" role="button" tabindex="' + (locked ? -1 : 0) + '" aria-label="' + esc(sc.name) + '">' +
+        '<div class="rnum">' + (idx + 1 < 10 ? '0' : '') + (idx + 1) + '</div>' +
+        '<div class="rname">' + esc(sc.name) + '</div>' +
+        '<div class="rtag">' + tag + '</div>' +
+        (!locked && !isDone && sc.person ? '<div class="rdot"></div>' : '') +
+        '</div>';
+    }).join('');
+
+    const tabs = Object.keys(MAPS).map(function (k) {
+      const m = MAPS[k];
+      const unlocked = MG.flag(m.flag);
+      const total = Object.keys(SCENES[k] || {}).length;
+      const got = MG.sceneProgress(k);
+      return '<button class="maptab ' + (k === kind ? 'on' : '') + (unlocked ? '' : ' locked') + '" data-map="' + k + '" ' +
+        (unlocked ? '' : 'disabled') + '>' + esc(m.name) + '<span class="cnt">' + got + '/' + total + '</span></button>';
+    }).join('');
+
+    document.getElementById('main').innerHTML =
+      '<div class="paper map-view">' +
+      (MG.settings.art && map.art
+        ? '<div class="map-art"><img src="' + esc(map.art) + '" alt=""></div>'
+        : '') +
+      '<div class="kicker">' + esc(map.layer) + ' —— <button class="backlink" id="mapBack">回到正文章</button></div>' +
+      '<h2>' + esc(map.title) + '</h2>' +
+      '<p style="font-size:14px;line-height:2;color:var(--ink-soft);max-width:640px">' + esc(map.intro) + '</p>' +
+      '<div class="maptabs">' + tabs + '</div>' +
+      '<div class="mapwrap"><div class="map">' + rooms + '</div></div>' +
+      '<div class="map-legend"><span><i>已勘查</i> = 到过这里</span><span><i>⚿</i> = 需要钥匙或读得更远</span><span><i>·</i> 红点 = 有人可以盘问</span></div>' +
+      '<div class="map-progress"><span>勘查进度 ' + done + ' / ' + ids.length + '</span><div class="bar"><i style="width:' + (ids.length ? Math.round(done / ids.length * 100) : 0) + '%"></i></div></div>' +
+      (MG.hasClue('lastchap') ? '<div class="actions" style="margin-top:22px"><button class="btn gold" id="btnAccuseMap">写 下 结 论</button>' +
+        (MG.hasClue('recording') ? '<span style="font-size:11.5px;color:var(--ok);letter-spacing:1px">录音带在手</span>' : '') + '</div>' : '') +
+      '</div>';
+
+    document.getElementById('mapBack').onclick = function () { MG.go('chapter'); };
+    MG.$$('.maptab').forEach(function (b) {
+      b.onclick = function () {
+        if (b.classList.contains('locked')) { MG.toast('这张地图还没打开。'); return; }
+        MG.AUD.sfx('page');
+        MG.go('map', { map: b.dataset.map });
+      };
+    });
+    MG.$$('.room').forEach(function (r) {
+      const go = function () {
+        const id = r.dataset.id;
+        const sc = scenes[id];
+        if (roomLocked(kind, id, sc)) {
+          MG.toast(sc.lockText || '这里还进不去。');
+          MG.AUD.sfx('bad');
+          return;
+        }
+        MG.AUD.sfx('page');
+        MG.gotoScene(kind, id);
+      };
+      r.onclick = go;
+      r.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+    });
+    const acc = document.getElementById('btnAccuseMap');
+    if (acc) acc.onclick = function () { MG.AUD.sfx('whoosh'); MG.go('ending', { accused: 'pending', ended: null }); };
+  }
+
+  /* ---------------- 场景 ---------------- */
+  function renderScene(kind, id) {
+    const map = MAPS[kind];
+    const sc = SCENES[kind] && SCENES[kind][id];
+    if (!map || !sc) { MG.gotoMap(kind); return; }
+    if (roomLocked(kind, id, sc)) { MG.toast(sc.lockText || '这里还进不去。'); MG.gotoMap(kind); return; }
+    MG.state.map = kind; MG.state.scene = id;
+    MG.setTheme(map.theme);
+    MG.markExplored(kind, id);
+    MG.log('进入 · ' + sc.name, '行踪');
+
+    const ids = Object.keys(SCENES[kind]);
+    const no = ids.indexOf(id) + 1;
+    const qHtml = sc.questions ? '<div class="qblock" id="qbox"></div>' : '';
+    const hotHtml = sc.hot ? '<div class="hots" id="hotbox"></div>' : '';
+    const dlg = sc.person ? MG.dialogueOf(sc.person) : null;
+    const nNew = dlg ? MG.newTopics(sc.person) : 0;
+    const personHtml = dlg
+      ? '<button class="scene-person" id="talkBtn">' +
+      '<img src="' + esc(dlg.img) + '" alt="">' +
+      '<span class="sp-txt"><span class="sp-name">' + esc(dlg.who) +
+      (nNew ? '<span class="sp-new">' + nNew + '</span>' : '') + '</span>' +
+      '<span class="sp-role">' + esc(dlg.role) + ' · 可以交谈</span></span>' +
+      '<span class="sp-go">谈 谈 →</span></button>'
+      : '';
+    const sceneArt = SCENE_ART[kind + ':' + id];
+    const stageArt = sceneArt || map.art;
+    const stagePos = sceneArt ? '50% 45%' : sc.x + '% ' + sc.y + '%';
+    const stage = MG.settings.art && stageArt
+      ? '<div class="scene-stage"><img src="' + esc(stageArt) + '" alt="" style="object-position:' + stagePos + '">' +
+      '<span class="ss-cap">' + esc(sc.name) + '</span></div>'
+      : '';
+    document.getElementById('main').innerHTML =
+      '<div class="paper chapter">' +
+      stage +
+      '<div class="kicker">' + esc(map.layer + ' · ' + map.name) + ' —— <button class="backlink" id="scBack">返回地图</button></div>' +
+      '<div class="scene-head"><div><h2>' + esc(sc.name) + '</h2>' +
+      '<div class="scene-meta">' + (no < 10 ? '0' : '') + no + ' / ' + ids.length + ' · ' + esc(map.title) + '</div></div></div>' +
+      '<div class="paras" style="margin-top:16px">' + paras(sc.body) + '</div>' +
+      personHtml + qHtml + hotHtml +
+      '<div id="hotPanel" class="hot-panel"></div>' +
+      '<div class="actions"><button class="btn ghost small" id="scBack2">返回地图 →</button>' +
+      (MG.hasClue('lastchap') ? '<button class="btn ghost small" id="scAccuse">写下结论</button>' : '') + '</div>' +
+      '</div>';
+
+    document.getElementById('scBack').onclick = function () { MG.gotoMap(kind); };
+    document.getElementById('scBack2').onclick = function () { MG.gotoMap(kind); };
+    const tb = document.getElementById('talkBtn');
+    if (tb) tb.onclick = function () { openTalk(sc.person); };
+    if (kind === 'nightmare' && MG.settings.horrorFx && !MG.flag('whis_' + id)) {
+      MG.setFlag('whis_' + id);
+      const words = {
+        corridor7: '七扇门。你数了两遍，第二遍多了一扇。',
+        waxroom: '蜡是温的。',
+        mirrorroom: '别回头。',
+        childroom: '第七张画上，你站在最右边。',
+        stairs13: '第三级。',
+        room7: '……你来了。'
+      };
+      setTimeout(function () { MG.whisper(words[id] || '……'); }, 900);
+    }
+    const sa = document.getElementById('scAccuse');
+    if (sa) sa.onclick = function () { MG.go('ending', { accused: 'pending', ended: null }); };
+
+    if (sc.questions) renderQuestions(document.getElementById('qbox'), sc.questions, sc.person || sc.name);
+    if (sc.hot) {
+      const box = document.getElementById('hotbox');
+      box.innerHTML = sc.hot.map(function (h) {
+        const done = !!MG.state.hotDone[h.id];
+        const urgent = h.puzzle && !MG.solved(h.puzzle.id);
+        return '<button class="hot ' + (done ? 'done ' : '') + (urgent ? 'urgent ' : '') + '" data-id="' + h.id + '">' +
+          '<span class="hname"><span class="hi">' + (urgent ? '◆' : '◇') + '</span>' + esc(h.name) + '</span>' +
+          '<span class="htag">' + (done ? '已查看' : (h.puzzle ? '有谜题' : '查看')) + '</span></button>';
+      }).join('');
+      MG.$$('.hot', box).forEach(function (b) {
+        b.onclick = function () { openHotspot(kind, id, b.dataset.id); };
+      });
+    }
+  }
+
+  function openHotspot(kind, sid, hid) {
+    const sc = SCENES[kind][sid];
+    const h = (sc.hot || []).filter(function (x) { return x.id === hid; })[0];
+    if (!h) return;
+    if (h.needItem && !MG.hasItem(h.needItem)) { MG.toast(h.needText || '你还缺少一样东西。'); MG.AUD.sfx('bad'); return; }
+    if (h.needClue && !MG.hasClue(h.needClue)) { MG.toast(h.needText || '你现在还看不懂这个。'); MG.AUD.sfx('bad'); return; }
+
+    MG.markHot(h.id);
+    if (h.clue) MG.addClue(h.clue);
+    if (h.item) MG.addItem(h.item);
+    if (h.flag) MG.setFlag(h.flag);
+    MG.log(h.name + '：' + (h.body || []).filter(function (p) { return typeof p === 'string'; }).join(' '), '勘查');
+    MG.AUD.sfx('click');
+
+    const panel = document.getElementById('hotPanel');
+    let extra = '';
+    if (h.questions) extra += '<div class="qblock" id="hqbox"></div>';
+    if (h.puzzle && !MG.solved(h.puzzle.id)) extra += '<div id="hpuzzle"></div>';
+    if (h.puzzle && MG.solved(h.puzzle.id)) extra += '<div class="feedback ok">✓ 这个谜题已经解开了。</div>';
+    if (h.choice && MG.state.choiceMade['h_' + h.id] === undefined) {
+      extra += '<div class="choice-intro">—— 做 出 选 择 ——</div><div class="choices" id="hchoice">' +
+        h.choice.map(function (c, i) { return '<button class="opt" data-i="' + i + '">' + esc(c.t) + '</button>'; }).join('') + '</div>';
+    }
+    panel.innerHTML =
+      '<div class="paper"><div class="hot-panel-inner">' +
+      '<div class="hot-title">' + esc(h.name) + '<button class="close-x hot-close" id="hpClose" aria-label="收起">✕</button></div>' +
+      '<div class="paras">' + paras(h.body) + '</div>' + extra +
+      '</div></div>' +
+      '<div class="actions"><button class="btn ghost small" id="hpBack">收起 ←</button></div>';
+    document.getElementById('hpClose').onclick = function () { panel.innerHTML = ''; };
+    document.getElementById('hpBack').onclick = function () { panel.innerHTML = ''; };
+
+    if (h.questions) renderQuestions(document.getElementById('hqbox'), h.questions, h.name);
+    if (h.puzzle && !MG.solved(h.puzzle.id)) {
+      PUZZLE.render(h.puzzle, document.getElementById('hpuzzle'), function () {
+        MG.toast('谜题解开 · ' + h.puzzle.title.replace('谜题 · ', ''));
+        renderScene(kind, sid);
+        setTimeout(function () { openHotspot(kind, sid, hid); }, 120);
+      });
+    }
+    if (h.choice) {
+      const cb = document.getElementById('hchoice');
+      if (cb) MG.$$('.opt', cb).forEach(function (b) {
+        b.onclick = function () {
+          const i = +b.dataset.i, c = h.choice[i];
+          MG.state.choiceMade['h_' + h.id] = i;
+          MG.setFlag(c.set);
+          MG.recordChoice('h_' + h.id, i);
+          MG.AUD.sfx('page');
+          MG.save(true);
+          cb.innerHTML = '<div class="reply">' + c.reply.map(function (r) { return '<p>' + esc(r) + '</p>'; }).join('') + '</div>';
+        };
+      });
+    }
+    try { panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) { }
+  }
+
+  /* ---------------- 审问 + 举证 ---------------- */
+  function renderQuestions(box, questions, who) {
+    if (!box) return;
+    const S = MG.state;
+    box.innerHTML = '<div class="qblock-title">盘 问 · ' + esc(who) + '</div><div class="qlist" id="qlist"></div>';
+    const list = document.getElementById('qlist');
+    list.innerHTML = questions.map(function (q, i) {
+      const key = who + '#' + i;
+      const asked = !!S.asked[key];
+      const broken = !!S.liesBroken[key];
+      if (asked) {
+        return '<div class="qa" data-q="' + i + '">' +
+          '<div class="qq">问 · ' + esc(q.q) + '</div>' +
+          '<div class="aa">' + esc(q.a) + '</div>' +
+          (broken && q.lie ? '<div class="broken"><b>已拆穿：</b>' + esc(q.lie.text) + '</div>' : '') +
+          (q.lie && !broken ? '<div class="press-row" data-press="' + i + '"><button class="btn tiny gold" data-press-btn="' + i + '">出示证据</button><span class="tip">他说的不是真话。</span></div>' : '') +
+          '</div>';
+      }
+      return '<button class="qbtn" data-ask="' + i + '">' + esc(q.q) + '</button>';
+    }).join('');
+
+    MG.$$('[data-ask]', list).forEach(function (b) {
+      b.onclick = function () {
+        const i = +b.dataset.ask, q = questions[i], key = who + '#' + i;
+        S.asked[key] = true;
+        if (q.clue) MG.addClue(q.clue);
+        if (q.give) MG.addClue(q.give);
+        MG.AUD.sfx('click');
+        MG.log('问' + who + '：' + q.q + ' / 答：' + q.a, '盘问');
+        MG.save(true);
+        MG.checkInterrogation();
+        renderQuestions(box, questions, who);
+      };
+    });
+    MG.$$('[data-press-btn]', list).forEach(function (b) {
+      b.onclick = function () { openEvidencePick(+b.dataset.pressBtn, questions, who, box); };
+    });
+    MG.checkInterrogation();
+    MG.checkLies();
+  }
+
+  function openEvidencePick(qi, questions, who, box) {
+    const q = questions[qi];
+    const owned = MG.state.clues.slice();
+    const cards = owned.map(function (id) {
+      const c = CLUES[id] || {};
+      return '<button class="clue-card" data-cid="' + esc(id) + '" style="width:100%;text-align:left;cursor:pointer;font-family:inherit;color:inherit">' +
+        '<b>' + esc(c.t || id) + '</b><span>' + esc(c.d || '') + '</span></button>';
+    }).join('');
+    openDrawer(
+      '<div class="panel-head"><div><div class="panel-title">出 示 证 据</div>' +
+      '<div class="panel-sub">向 ' + esc(who) + ' 出示 · 他刚才说：「' + esc(q.q) + '」</div></div>' +
+      '</div>' +
+      (owned.length ? cards : '<div class="empty-tip">你手里还没有可以拿出来的东西。</div>') +
+      '<div class="actions" style="margin-top:18px"><button class="btn ghost small" data-close="1">再想想</button></div>'
+    );
+    MG.$$('[data-cid]').forEach(function (b) {
+      b.onclick = function () {
+        const id = b.dataset.cid;
+        const key = who + '#' + qi;
+        if (q.lie.need === id) {
+          MG.state.liesBroken[key] = true;
+          MG.setFlag('lie_' + key);
+          MG.addClue(q.lie.reveal, true);
+          MG.toast('谎言拆穿 · 获得「' + (CLUES[q.lie.reveal] ? CLUES[q.lie.reveal].t : '新线索') + '」');
+          MG.AUD.sfx('ok');
+          MG.log('出示证据，拆穿 ' + who + '：' + q.lie.text, '举证');
+          MG.save(true);
+          MG.checkLies();
+          closeDrawer();
+          renderQuestions(box, questions, who);
+        } else {
+          MG.AUD.sfx('bad');
+          MG.toast((who || '他') + '看了一眼，把纸推了回来：「这跟我有什么关系？」');
+          closeDrawer();
+        }
+      };
+    });
+    MG.$$('[data-close]').forEach(function (b) { b.onclick = closeDrawer; });
+  }
+
+  /* ---------------- 指认 / 结局 ---------------- */
+  function renderEnding() {
+    const S = MG.state;
+    if (S.accused === 'pending') { renderAccuse(); return; }
+    if (!S.ended) { S.accused = 'pending'; renderAccuse(); return; }
+    renderEndingScreen();
+  }
+
+  function ctx() {
+    return {
+      flag: function (k) { return MG.flag(k); },
+      hasClue: function (id) { return MG.hasClue(id); },
+      hasItem: function (id) { return MG.hasItem(id); }
+    };
+  }
+
+  function renderAccuse() {
+    const S = MG.state;
+    const mode = S.accuseMode || 'main';
+    const past = mode === '1947';
+    const after = mode === 'after';
+    const reader = mode === '2025';
+    MG.setTheme(reader ? 'real' : past ? 'old' : after ? 'real' : 'book');
+    const evidence = reader ? EVIDENCE25 : past ? EVIDENCE3 : after ? EVIDENCE2 : EVIDENCE;
+    const suspects = reader ? [] : past ? SUSPECTS3 : after ? SUSPECTS2 : SUSPECTS;
+    const hasRec = MG.hasClue('recording');
+    const cold = MG.hasClue('ledger84') && MG.hasClue('truth84');
+    const ev = evidence.map(function (id) {
+      const has = MG.hasClue(id);
+      return '<div class="ev"><span>' + esc(CLUES[id] ? CLUES[id].t : id) + '</span><i class="' + (has ? 'yes' : 'no') + '">' + (has ? '✓ 已掌握' : '✗ 缺失') + '</i></div>';
+    }).join('') + (past || after || reader ? '' :
+      '<div class="ev"><span>录音带（第七声）</span><i class="' + (hasRec ? 'yes' : 'no') + '">' + (hasRec ? '✓ 已掌握' : '✗ 缺失') + '</i></div>' +
+      '<div class="ev"><span>一九八四年的账与真相</span><i class="' + (cold ? 'yes' : 'no') + '">' + (cold ? '✓ 已掌握' : '✗ 缺失') + '</i></div>');
+
+    const finals = (reader ? FINAL_ACTIONS25 : past ? FINAL_ACTIONS3 : after ? FINAL_ACTIONS2 : FINAL_ACTIONS).filter(function (a) {
+      return !a.requireFlag || MG.flag(a.requireFlag);
+    });
+    document.getElementById('main').innerHTML =
+      '<div class="paper chapter">' +
+      '<div class="kicker">' + (reader ? '终幕 · 合上书' : past ? '终幕 · 过桥' : after ? '终章其二 · 后记' : '终幕 · 第七声') + ' —— <button class="backlink" id="accBack">再查一查</button></div>' +
+      '<h2>' + (reader ? '合上书' : past ? '指认 · 一九四七' : after ? '指认 · 二〇二四' : '指认真凶') + '</h2>' +
+      '<div class="paras"><p>' + (reader
+        ? '闭馆之后，阅览室只剩七盏灯。周牧坐在第七个座位上，手里转着一枚旧铜扣。'
+        : past
+          ? '镇公所门口摆了一张桌子。断缆、木料账、阿鹊的画、老鲁的绳，都在桌上。'
+          : after ? '十三年后，所有人都在等一个后记。铁盒、录音、页边的字，都在你手里。'
+            : '手稿齐了。现在，像白羽那样——把所有人请进大厅，宣布答案。') + '</p>' +
+      '<p style="text-indent:0;font-size:14px;color:var(--warn)">' + (reader
+        ? '证据决定这本书是合上，还是再翻一页。'
+        : past
+          ? '你手里的证据，决定这座桥是重修，还是继续塌着。'
+          : after ? '证据决定你是在后记里写真相，还是写一个体面的谎。'
+            : '你手里的证据，决定结局。十二种结局里有四种，只差一句话。') + '</p></div>' +
+      '<div class="evlist">' + ev + '</div>' +
+      (!past && !after && !reader && MG.flag('answered') ? '<p class="note">走廊尽头有人在叫你的名字。你已经应过一次了。</p>' : '') +
+      (reader
+        ? '<p class="note">周牧已经坐在第七个座位上。你不需要再指认谁——只需要决定，要不要把这一页交出去。</p>'
+        : '<div class="accuse-grid">' +
+        suspects.map(function (s) {
+          return '<button class="opt" data-suspect="' + s.id + '"><b>' + esc(s.name) + '</b><span>' + esc(s.desc) + '</span></button>';
+        }).join('') +
+        '</div>') +
+      '<div class="choice-intro">—— 或 者 ——</div>' +
+      '<div class="actions">' +
+      finals.map(function (a) {
+        return '<button class="btn ghost small" data-final="' + a.id + '" title="' + esc(a.desc) + '">' + esc(a.t) + '</button>';
+      }).join('') +
+      '</div>' +
+      '<div class="feedback" id="accFb"></div>' +
+      '</div>';
+
+    document.getElementById('accBack').onclick = function () {
+      if (reader) MG.gotoMap('library25');
+      else if (past) MG.gotoMap('bridge47');
+      else if (after) MG.gotoMap('aftermath');
+      else MG.go('map', { accused: null });
+    };
+    MG.$$('[data-suspect]').forEach(function (b) {
+      b.onclick = function () {
+        const id = b.dataset.suspect;
+        const fb = document.getElementById('accFb');
+        if (past) {
+          if (id === 'lujingyao') {
+            S.accused = 'lujingyao';
+            showEnding(resolveEnding3('lujingyao', ctx()));
+          } else if (id === 'laolu') {
+            fb.className = 'feedback bad';
+            fb.textContent = '不对。老鲁的绳上有一道新割口，断口是剪的；他认罪，是因为女儿的救命钱。';
+            MG.AUD.sfx('bad');
+          } else {
+            fb.className = 'feedback bad';
+            fb.textContent = '不对。断口在水位线以上，缆绳断口朝上。洪水够不着，也扯不出这个方向。';
+            MG.AUD.sfx('bad');
+          }
+          return;
+        }
+        if (after) {
+          if (id === 'han') {
+            S.accused = 'han';
+            showEnding(resolveEnding2('han', ctx()));
+          } else if (id === 'lin') {
+            fb.className = 'feedback bad';
+            fb.textContent = '不对。她第一个说「这不是失足」，也第一个被停工。把安全员推出去，正好合了别人的意。';
+            MG.AUD.sfx('bad');
+          } else {
+            fb.className = 'feedback bad';
+            fb.textContent = '不对。安全扣是剪的，螺丝被松过，陈默的儿子还等着手术费。这不是意外。';
+            MG.AUD.sfx('bad');
+          }
+          return;
+        }
+        if (id === 'wife') {
+          fb.className = 'feedback bad';
+          fb.textContent = '不对。她三年没回国，护照记录清清楚楚。你不能因为一个人看起来冷漠，就把她送上法庭。';
+          MG.AUD.sfx('bad');
+          return;
+        }
+        if (id === 'jc' || id === 'gu' || id === 'self') {
+          S.accused = id;
+          const eid = (id === 'jc') ? resolveEnding('jc', ctx()) : resolveEnding(id, ctx());
+          showEnding(eid);
+        }
+      };
+    });
+    MG.$$('[data-final]').forEach(function (b) {
+      b.onclick = function () {
+        const id = b.dataset.final;
+        if (reader) {
+          if (id === 'publish25') {
+            const ok = EVIDENCE25.every(function (x) { return MG.hasClue(x); });
+            if (!ok) {
+              const fb = document.getElementById('accFb');
+              fb.className = 'feedback bad';
+              fb.textContent = '证据还不够。残页、陆家旧信、周牧的身份——少一样，沈晚就会被说成「读疯了」。';
+              MG.AUD.sfx('bad');
+              return;
+            }
+            if (!confirm('把陆敬尧的供词交出去。确定吗？')) return;
+            showEnding('e15');
+          } else {
+            if (!confirm('合上书，让第七个读者成为最后一页。这个选择无法撤销，确定吗？')) return;
+            showEnding('e16');
+          }
+          return;
+        }
+        if (past) {
+          if (id === 'publish47') {
+            const ok = EVIDENCE3.every(function (x) { return MG.hasClue(x); });
+            if (!ok) {
+              const fb = document.getElementById('accFb');
+              fb.className = 'feedback bad';
+              fb.textContent = '证据还不够。木料账、断缆、阿鹊的证词——少一样，陆敬尧就能把桥说成「自己塌的」。';
+              MG.AUD.sfx('bad');
+              return;
+            }
+            if (!confirm('把真相写进书里，交给镇公所。确定吗？')) return;
+            showEnding('e13');
+          } else {
+            if (!confirm('收下封口费，让桥自己塌着。这个选择无法撤销，确定吗？')) return;
+            showEnding('e14');
+          }
+          return;
+        }
+        if (after) {
+          if (id === 'publish') {
+            const ok = EVIDENCE2.every(function (x) { return MG.hasClue(x); });
+            if (!ok) {
+              const fb = document.getElementById('accFb');
+              fb.className = 'feedback bad';
+              fb.textContent = '证据还不够。页边的字、录音、第四个人的真相——少一样，手稿就会被说成「文学想象」。';
+              MG.AUD.sfx('bad');
+              return;
+            }
+            if (!confirm('公开手稿，把铁盒里的东西全部交出去。确定吗？')) return;
+            showEnding('e11');
+          } else {
+            if (!confirm('收下支票，把铁盒沉回水里。这个选择无法撤销，确定吗？')) return;
+            showEnding('e12');
+          }
+          return;
+        }
+        if (id === 'bribe') {
+          if (!confirm('收下支票，把手稿锁进抽屉。这个选择无法撤销，确定吗？')) return;
+          showEnding('e7');
+        } else if (id === 'answer') {
+          if (!confirm('应一声。你已经知道那一声之后是什么了。确定吗？')) return;
+          showEnding('e10');
+        } else {
+          if (!confirm('把手稿投进壁炉。最后一章会永远消失，确定吗？')) return;
+          showEnding('e9');
+        }
+      };
+    });
+  }
+
+  function showEnding(eid) {
+    const S = MG.state;
+    S.ended = eid;
+    S.accused = S.accused === 'pending' ? null : S.accused;
+    MG.seeEnding(eid);
+    if (eid === 'e4') MG.unlockAch('e4');
+    if (eid === 'e5') MG.unlockAch('e5');
+    if (eid === 'e6') MG.unlockAch('e6');
+    if (eid === 'e9') MG.unlockAch('e9');
+    if (eid === 'e10') MG.unlockAch('e10');
+    if (eid === 'e11') MG.unlockAch('e11');
+    if (eid === 'e12') MG.unlockAch('e12');
+    if (eid === 'e13') MG.unlockAch('e13');
+    if (eid === 'e14') MG.unlockAch('e14');
+    if (eid === 'e15') MG.unlockAch('e15');
+    if (eid === 'e16') MG.unlockAch('e16');
+    MG.save(true);
+    MG.log('结局 · ' + (ENDINGS[eid] ? ENDINGS[eid].t : eid), '结局');
+    MG.AUD.sfx('heart');
+    MG.transition('终幕', ENDINGS[eid] ? ENDINGS[eid].t : '', function () { MG.go('ending'); });
+  }
+
+  function renderEndingScreen() {
+    const S = MG.state;
+    const E = ENDINGS[S.ended] || ENDINGS.e1;
+    const body = E.body(ctx()).filter(Boolean);
+    const p = MG.progress();
+    const pastEnd = S.ended === 'e13' || S.ended === 'e14';
+    const readerEnd = S.ended === 'e15' || S.ended === 'e16';
+    MG.setTheme(readerEnd ? 'real' : pastEnd ? 'old' : S.ended === 'e11' || S.ended === 'e12' ? 'real' : 'book');
+    document.getElementById('main').innerHTML =
+      '<div class="paper ending">' +
+      '<div class="ekicker">' + esc(E.kicker || '') + '</div>' +
+      '<h2>' + esc(E.t) + '</h2>' +
+      '<div class="etag">' + esc(E.tag || '') + '</div>' +
+      '<div class="paras">' + paras(body) + '</div>' +
+      '<div class="fin">此 卷 落 幕</div>' +
+      '<div class="ending-stats"><span>线索 <b>' + p.clues + '</b>/' + p.totalClues + '</span>' +
+      '<span>证物 <b>' + p.items + '</b>/' + p.totalItems + '</span>' +
+      '<span>场景 <b>' + p.scenes + '</b>/' + p.totalScenes + '</span>' +
+      '<span>结局 <b>' + p.endings + '</b>/' + p.totalEndings + '</span></div>' +
+      '<div class="actions center" style="margin-top:28px">' +
+      '<button class="btn" id="endAgain">再读一遍</button>' +
+      (MG.meta.ends && MG.meta.ends.e6 && !MG.flag('after') ? '<button class="btn gold" id="startAfter">开始后日谈 · 二〇二四</button>' : '') +
+      ((S.ended === 'e11' || S.ended === 'e12') && !MG.flag('past') ? '<button class="btn gold" id="startPast">翻开《鹊桥》· 一九四七</button>' : '') +
+      (S.ended === 'e13' && !MG.flag('reader') ? '<button class="btn gold" id="startReader">一年后 · 第七个读者</button>' : '') +
+      '<button class="btn ghost small" id="endBack">回到指认</button>' +
+      '<button class="btn ghost small" id="endGallery">结局图鉴</button>' +
+      '<button class="btn ghost small" id="endTitle">回到封面</button>' +
+      '</div>' +
+      '<div style="margin-top:22px;font-size:11px;color:var(--ink-dim);letter-spacing:1.5px">' +
+      (S.ended === 'e6' ? '—— 真结局已达成。后日谈在等你 ——'
+        : S.ended === 'e11' || S.ended === 'e12' ? '—— 后日谈 · 落幕。铁盒底下还有一本 ——'
+          : pastEnd ? '—— 书中书 · 落幕。一年后，读书会开门 ——'
+            : readerEnd ? '—— 第七个读者 · 落幕 ——'
+              : '还有别的读法。换一条证据链，再读一遍。') + '</div>' +
+      '</div>';
+    const afterEnd = S.ended === 'e11' || S.ended === 'e12';
+    document.getElementById('endAgain').onclick = function () {
+      MG.startNew();
+      MG.unlockAch('reread');
+    };
+    const sa = document.getElementById('startAfter');
+    if (sa) sa.onclick = function () {
+      MG.setFlag('after');
+      MG.unlockAch('return24');
+      MG.gotoChapter(25);
+    };
+    const sp = document.getElementById('startPast');
+    if (sp) sp.onclick = function () {
+      MG.setFlag('after');
+      MG.setFlag('past');
+      MG.unlockAch('past');
+      MG.gotoChapter(31);
+    };
+    const sr = document.getElementById('startReader');
+    if (sr) sr.onclick = function () {
+      MG.setFlag('after');
+      MG.setFlag('past');
+      MG.setFlag('reader');
+      MG.unlockAch('reader25');
+      MG.gotoChapter(37);
+    };
+    document.getElementById('endBack').onclick = function () {
+      MG.go('ending', { ended: null, accused: 'pending', accuseMode: readerEnd ? '2025' : pastEnd ? '1947' : afterEnd ? 'after' : 'main' });
+    };
+    document.getElementById('endGallery').onclick = openEnds;
+    document.getElementById('endTitle').onclick = function () { MG.go('title'); };
+  }
+
+  /* ---------------- 人物对话 ---------------- */
+  let talkWho = null;
+  const talkHist = {};
+
+  function talkLine(l) {
+    if (typeof l === 'string') return '<div class="talk-line narr">' + esc(l) + '</div>';
+    if (l && l.whisper) return '<div class="talk-line whisper">' + esc(l.whisper) + '</div>';
+    if (l && l.t) return '<div class="talk-line">' + (l.s ? '<span class="who">' + esc(l.s) + '</span>' : '') + esc(l.t) + '</div>';
+    return '';
+  }
+
+  function openTalk(who) {
+    const d = MG.dialogueOf(who);
+    if (!d) return;
+    talkWho = who;
+    if (!talkHist[who]) {
+      talkHist[who] = MG.flag('met_' + who) ? [] : d.intro.slice();
+      MG.setFlag('met_' + who);
+    }
+    renderTalk();
+    const el = document.getElementById('talk');
+    if (el) el.classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+
+  function renderTalk() {
+    const d = MG.dialogueOf(talkWho);
+    if (!d) return;
+    const topics = d.topics || [];
+    const avail = topics.filter(tp => !MG.topicDone(tp.id) && MG.topicUnlocked(talkWho, tp));
+    const done = topics.filter(tp => MG.topicDone(tp.id));
+    const locked = topics.length - avail.length - done.length;
+    const log = talkHist[talkWho] || [];
+    const topicHtml = topics.map(function (tp) {
+      if (MG.topicDone(tp.id)) {
+        return '<button class="topic done" disabled>' + esc(tp.t) + '</button>';
+      }
+      if (!MG.topicUnlocked(talkWho, tp)) return '';
+      return '<button class="topic" data-tid="' + esc(tp.id) + '"><span class="ti">◆</span>' + esc(tp.t) + '</button>';
+    }).join('');
+    const body = document.getElementById('talkBody');
+    if (!body) return;
+    body.innerHTML =
+      '<div class="talk-portrait">' +
+      '<img src="' + esc(d.img) + '" alt="">' +
+      '<div class="tp-name"><b>' + esc(d.who) + '</b><span>' + esc(d.role) + '</span></div>' +
+      '</div>' +
+      '<div class="talk-main">' +
+      '<div class="talk-head"><div><div class="tt">夜 谈 · ' + esc(d.tone === 'book' ? '手稿' : d.tone === 'old' ? '旧档' : d.tone === 'night' ? '魇' : '现实') + '</div>' +
+      '<div class="ts">信任 ' + MG.trustOf(talkWho) + ' · 话题 ' + done.length + ' / ' + topics.length + '</div></div>' +
+      '<button class="close-x" id="talkClose" aria-label="结束交谈">✕</button></div>' +
+      '<div class="talk-log" id="talkLog">' + (log.map(talkLine).join('') || '<div class="talk-line narr">他没有先开口。</div>') + '</div>' +
+      '<div class="talk-topics" id="talkTopics">' +
+      (topicHtml || '<div class="empty-tip" style="padding:12px 0">没有新的话题。也许要等故事再往前走一点。</div>') +
+      '</div>' +
+      '<div class="talk-foot"><span class="hint">' +
+      (locked > 0 ? '他还有 ' + locked + ' 件事没说。要等你读到更后面。' : '他把知道的都说了。') +
+      '</span><button class="btn ghost small" id="talkLeave">离开</button></div>' +
+      '</div>';
+
+    const logEl = document.getElementById('talkLog');
+    if (logEl) logEl.scrollTop = logEl.scrollHeight;
+    document.getElementById('talkClose').onclick = closeTalk;
+    document.getElementById('talkLeave').onclick = closeTalk;
+    MG.$$('[data-tid]').forEach(function (b) {
+      b.onclick = function () {
+        const tp = topics.filter(x => x.id === b.dataset.tid)[0];
+        if (!tp) return;
+        if (MG.learnTopic(talkWho, tp)) {
+          (tp.lines || []).forEach(function (l) {
+            talkHist[talkWho].push(l);
+            if (l && l.whisper) setTimeout(function () { MG.whisper(l.whisper); }, 600);
+          });
+          MG.AUD.sfx('clue');
+          renderTalk();
+        }
+      };
+    });
+  }
+
+  function closeTalk() {
+    const el = document.getElementById('talk');
+    if (el) el.classList.remove('open');
+    document.body.style.overflow = '';
+    talkWho = null;
+  }
+
+  /* ---------------- 画册 ---------------- */
+  function checkGalleryAll() {
+    if (typeof GALLERY === 'undefined' || !GALLERY.length) return;
+    if (GALLERY.every(function (g) { return MG.needOk(g.need || {}); })) MG.unlockAch('galleryall');
+  }
+
+  function openGallery() {
+    const okCount = GALLERY.filter(g => MG.needOk(g.need)).length;
+    const cards = GALLERY.map(function (g) {
+      const ok = MG.needOk(g.need);
+      return '<button class="gallery-card ' + (ok ? '' : 'locked') + '" data-gid="' + esc(g.id) + '">' +
+        '<div class="gimg"><img src="' + esc(g.src) + '" alt="' + esc(g.t) + '"></div>' +
+        '<div class="gcap"><b>' + (ok ? esc(g.t) : '？？？') + '</b>' +
+        '<span>' + (ok ? esc(g.cap) : '尚未解锁') + '</span></div></button>';
+    }).join('');
+    openDrawer(head('画 册', okCount + ' / ' + GALLERY.length + ' · 程序化油画') +
+      '<p style="font-size:11.5px;color:var(--ink-soft);line-height:1.9;margin-bottom:14px">' +
+      '这些画不是素材库里的图片，是算法一笔一笔画出来的：先铺雾与光，再沿结构擦出笔触，最后罩染、龟裂、上光。</p>' +
+      '<div class="gallery-grid">' + cards + '</div>' +
+      '<div style="margin-top:16px;font-size:10.5px;color:var(--ink-dim);letter-spacing:1px;line-height:1.9">' +
+      '画册随进度解锁。点击画作可以放大查看。</div>');
+    MG.$$('[data-gid]').forEach(function (b) {
+      if (b.classList.contains('locked')) {
+        b.onclick = function () { MG.toast('这幅画还没有出现在你的故事里。'); };
+        return;
+      }
+      b.onclick = function () { openImageView(b.dataset.gid); };
+    });
+  }
+
+  function openImageView(id) {
+    const g = GALLERY.filter(x => x.id === id)[0];
+    if (!g) return;
+    let v = document.getElementById('gv');
+    if (!v) {
+      v = document.createElement('div');
+      v.id = 'gv';
+      v.className = 'gallery-viewer';
+      document.body.appendChild(v);
+      v.onclick = function () { v.classList.remove('open'); };
+    }
+    v.innerHTML = '<img src="' + esc(g.src) + '" alt="">' +
+      '<div class="gv-cap">' + esc(g.t) + ' · ' + esc(g.d) + '</div>';
+    v.classList.add('open');
+  }
+
+  /* ---------------- 随时对话 ---------------- */
+  let chatWho = null;
+  const chatHist = {};
+
+  function openChat(who) {
+    const contacts = MG.chatContacts();
+    if (!contacts.length) { MG.toast('还没有可以联系的人。继续读，会有人出现。'); return; }
+    if (!who || !MG.dialogueOf(who)) {
+      who = (chatWho && contacts.indexOf(chatWho) >= 0) ? chatWho : contacts[0];
+    }
+    chatWho = who;
+    MG.markChatSeen(who);
+    renderChat();
+    document.getElementById('chat').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+    updateChrome();
+  }
+
+  function closeChat() {
+    const el = document.getElementById('chat');
+    if (el) el.classList.remove('open');
+    document.body.style.overflow = '';
+    chatWho = null;
+    updateChrome();
+  }
+
+  function chatLine(m) {
+    if (!m) return '';
+    if (typeof m === 'string') return '<div class="msg narr">' + esc(m) + '</div>';
+    if (m.whisper) return '<div class="msg whisper">' + esc(m.whisper) + '</div>';
+    if (m.me) return '<div class="msg me"><div class="bubble">' + esc(m.text) + '</div></div>';
+    return '<div class="msg them"><div class="who">' + esc(m.s || chatWho) + '</div><div class="bubble">' +
+      esc(m.t || '') + '</div></div>';
+  }
+
+  function renderChat() {
+    const contacts = MG.chatContacts();
+    if (!chatWho || contacts.indexOf(chatWho) < 0) chatWho = contacts[0];
+    const d = MG.dialogueOf(chatWho);
+    if (!d) return;
+    const body = document.getElementById('chatBody');
+    const rows = contacts.map(function (w) {
+      const dd = MG.dialogueOf(w);
+      const unread = MG.newTopics(w) + MG.unreadMessages(w);
+      const lastMsg = MG.messagesFor(w).slice(-1)[0];
+      const snippet = lastMsg ? lastMsg.text : (MG.newTopics(w) ? '有新话题想和你说。' : '暂时没有新消息。');
+      return '<button class="chat-item ' + (w === chatWho ? 'on' : '') + '" data-cw="' + esc(w) + '">' +
+        '<img src="' + esc(dd.img) + '" alt="">' +
+        '<span class="ci-txt"><b>' + esc(w) + '</b><span>' + esc(dd.role) + '</span>' +
+        '<i>' + esc(snippet.slice(0, 22)) + (snippet.length > 22 ? '…' : '') + '</i></span>' +
+        (unread ? '<span class="ci-dot">' + unread + '</span>' : '') +
+        '</button>';
+    }).join('');
+
+    const msgs = MG.messagesFor(chatWho);
+    const hist = chatHist[chatWho] || [];
+    const topics = d.topics || [];
+    const avail = topics.filter(tp => !MG.topicDone(tp.id) && MG.topicUnlocked(chatWho, tp));
+    const doneN = topics.filter(tp => MG.topicDone(tp.id)).length;
+    const locked = topics.length - avail.length - doneN;
+    const topicHtml = topics.map(function (tp) {
+      if (MG.topicDone(tp.id)) return '<button class="ct-topic done" disabled>' + esc(tp.t) + '</button>';
+      if (!MG.topicUnlocked(chatWho, tp)) return '';
+      return '<button class="ct-topic" data-ct="' + esc(tp.id) + '">' + esc(tp.t) + '</button>';
+    }).join('');
+
+    body.innerHTML =
+      '<div class="chat-contacts"><div class="cc-head">通 讯 录<span>' + contacts.length + ' 人</span></div>' +
+      '<div class="cc-list">' + rows + '</div>' +
+      '<div class="cc-foot">随时可以找他们。新话题会亮红点。</div></div>' +
+      '<div class="chat-main">' +
+      '<div class="chat-head">' +
+      '<img src="' + esc(d.img) + '" alt="">' +
+      '<div class="ch-txt"><b>' + esc(d.who) + '</b><span>' + esc(d.role) +
+      (d.tone === 'night' ? ' · 魇' : ' · 书页') + '</span></div>' +
+      '<button class="close-x" id="chatClose" aria-label="关闭对话">✕</button></div>' +
+      '<div class="chat-log" id="chatLog">' +
+      '<div class="chat-day">现在是几点，这里都是同一个时间。</div>' +
+      msgs.map(function (m) {
+        return '<div class="msg them"><div class="who">' + esc(m.who) + '<span class="time">' + esc(m.at) + '</span></div>' +
+          '<div class="bubble">' + esc(m.text) + '</div></div>';
+      }).join('') +
+      hist.map(chatLine).join('') +
+      '</div>' +
+      '<div class="chat-topics">' +
+      '<div class="ct-title">可以聊的（' + doneN + ' / ' + topics.length + '）' +
+      (locked > 0 ? '<span>还有 ' + locked + ' 件事，要等故事往后走</span>' : '') + '</div>' +
+      '<div class="ct-list">' + (topicHtml || '<div class="empty-tip" style="padding:8px 0">暂时没有新话题。</div>') + '</div>' +
+      '</div></div>';
+
+    const log = document.getElementById('chatLog');
+    if (log) log.scrollTop = log.scrollHeight;
+    document.getElementById('chatClose').onclick = closeChat;
+    MG.$$('[data-cw]').forEach(function (b) {
+      b.onclick = function () {
+        chatWho = b.dataset.cw;
+        MG.markChatSeen(chatWho);
+        renderChat();
+      };
+    });
+    MG.$$('[data-ct]').forEach(function (b) {
+      b.onclick = function () {
+        const tp = topics.filter(x => x.id === b.dataset.ct)[0];
+        if (!tp) return;
+        if (MG.learnTopic(chatWho, tp)) {
+          if (!chatHist[chatWho]) chatHist[chatWho] = [];
+          chatHist[chatWho].push({ me: true, text: tp.t });
+          (tp.lines || []).forEach(function (l) {
+            chatHist[chatWho].push(l);
+            if (l && l.whisper) setTimeout(function () { MG.whisper(l.whisper); }, 500);
+          });
+          MG.AUD.sfx('clue');
+          renderChat();
+          updateChrome();
+        }
+      };
+    });
+  }
+
+  /* ---------------- 抽屉基础 ---------------- */
+  function openDrawer(html) {
+    const body = document.getElementById('drawerBody');
+    body.innerHTML = '<button class="close-x" id="dx" aria-label="关闭" style="float:right">✕</button>' + html;
+    document.getElementById('drawer').classList.add('open');
+    const dx = document.getElementById('dx');
+    if (dx) dx.onclick = closeDrawer;
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+  function closeDrawer() {
+    document.getElementById('drawer').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function head(title, sub) {
+    return '<div class="panel-head"><div><div class="panel-title">' + esc(title) + '</div>' +
+      (sub ? '<div class="panel-sub">' + esc(sub) + '</div>' : '') + '</div></div>';
+  }
+
+  /* ---------------- 线索本 ---------------- */
+  function openClues(tab) {
+    tab = tab || 'all';
+    const groups = { all: null, book: 'book', real: 'real', old: 'old', synth: 'synth' };
+    const tabs = [['all', '全部'], ['book', '手稿'], ['real', '现实'], ['old', '旧档'], ['night', '魇'], ['synth', '推演']]
+      .map(function (t) { return '<button class="tab ' + (tab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('');
+    const keys = Object.keys(CLUES).filter(function (id) {
+      return tab === 'all' ? true : CLUES[id].g === tab;
+    });
+    const cards = keys.map(function (id) {
+      const c = CLUES[id], has = MG.hasClue(id);
+      if (!has) return '<div class="clue-card locked"><b>？？？</b><span>' + esc(CLUE_GROUPS[c.g] || '') + ' · 尚未发现</span></div>';
+      return '<div class="clue-card ' + (c.g === 'synth' ? 'synth' : '') + '"><b>' + esc(c.t) + '</b><span>' + esc(c.d) + '</span>' +
+        '<span class="src">' + esc(CLUE_GROUPS[c.g] || '') + '</span></div>';
+    }).join('');
+    const got = keys.filter(function (id) { return MG.hasClue(id); }).length;
+    openDrawer(head('线 索 本', got + ' / ' + keys.length + ' · 已入册') +
+      '<div class="tabs">' + tabs + '</div>' +
+      (tab === 'synth' ? '<p style="font-size:12px;color:var(--warn);line-height:1.9;margin-bottom:10px">推演所得的结论，也需要回到「推演」里合成。把两条线索放在一起，看看它们会不会说话。</p>' : '') +
+      (cards || '<div class="empty-tip">这一组还空着。</div>'));
+    MG.$$('.tab').forEach(function (b) { b.onclick = function () { openClues(b.dataset.tab); }; });
+  }
+
+  function openItems() {
+    const cards = Object.keys(ITEMS).map(function (id) {
+      const it = ITEMS[id], has = MG.hasItem(id);
+      return '<div class="clue-card ' + (has ? '' : 'locked') + '"><b>' + (has ? esc(it.t) : '？？？') + '</b>' +
+        '<span>' + (has ? esc(it.d) : '还没有找到。翻翻花盆、挖挖泥土、看看旧底片。') + '</span></div>';
+    }).join('');
+    openDrawer(head('证 物', MG.state.items.length + ' / ' + Object.keys(ITEMS).length) + cards);
+  }
+
+  /* ---------------- 推演 ---------------- */
+  function openDeduce() {
+    const S = MG.state;
+    let a = null, b = null;
+    const found = S.deductions.slice();
+    const available = MG.deduceAvailable();
+
+    function paint() {
+      const owned = S.clues.filter(function (id) { return CLUES[id] && CLUES[id].g !== 'synth'; });
+      const pool = owned.map(function (id) {
+        const on = (id === a || id === b);
+        return '<button class="pick ' + (on ? 'on' : '') + '" data-cid="' + esc(id) + '">' + esc(CLUES[id].t) + '</button>';
+      }).join('');
+      const cardA = a ? '<b>' + esc(CLUES[a].t) + '</b><span>' + esc(CLUES[a].d) + '</span>' : '<span>点击下方一条线索，放进左边</span>';
+      const cardB = b ? '<b>' + esc(CLUES[b].t) + '</b><span>' + esc(CLUES[b].d) + '</span>' : '<span>再点一条，看看它们是否互补</span>';
+      document.getElementById('deduceBox').innerHTML =
+        '<div class="deduce-grid">' +
+        '<div class="deduce-slot ' + (a ? 'filled' : '') + '">' + cardA + '</div>' +
+        '<div class="deduce-plus">+</div>' +
+        '<div class="deduce-slot ' + (b ? 'filled' : '') + '">' + cardB + '</div>' +
+        '</div>' +
+        '<div class="actions" style="margin-top:6px"><button class="btn small" id="dzGo" ' + (a && b ? '' : 'disabled') + '>推 演</button>' +
+        '<button class="btn ghost small" id="dzClear">清空</button>' +
+        '<button class="btn tiny gold" id="dzAsk">问问搭档</button>' +
+        (available > 0 ? '<span style="font-size:11.5px;color:var(--ok)">眼前有 ' + available + ' 组线索可以合成</span>' : '<span style="font-size:11.5px;color:var(--ink-dim)">暂时没有可以合成的组合</span>') +
+        '</div>' +
+        '<div class="feedback" id="dzFb"></div>' +
+        '<div class="recipe-hint">提示：同一条命案的两个侧面往往能拼在一起——现场的痕迹、账上的数字、一个人的两种身份。</div>' +
+        '<div class="deduce-pick">' + (pool || '<span style="font-size:12px;color:var(--ink-dim)">还没有线索。</span>') + '</div>';
+      MG.$$('.deduce-pick .pick').forEach(function (el) {
+        el.onclick = function () {
+          const id = el.dataset.cid;
+          if (id === a) { a = null; } else if (id === b) { b = null; }
+          else if (!a) a = id; else if (!b) b = id; else { b = id; }
+          MG.AUD.sfx('click');
+          paint();
+        };
+      });
+      const go = document.getElementById('dzGo');
+      if (go) go.onclick = function () {
+        const r = MG.deduce(a, b);
+        const fb = document.getElementById('dzFb');
+        if (r.ok) {
+          fb.className = 'feedback ok';
+          fb.textContent = '推演成立：' + r.clue.t;
+          a = b = null;
+          setTimeout(openDeduce, 500);
+        } else {
+          fb.className = 'feedback bad';
+          fb.textContent = r.dup ? '这个结论你已经得出了。' : '这两条线索放在一起，还说不成一句话。';
+          MG.AUD.sfx('bad');
+        }
+      };
+      const cl = document.getElementById('dzClear');
+      if (cl) cl.onclick = function () { a = b = null; paint(); };
+      const ask = document.getElementById('dzAsk');
+      if (ask) ask.onclick = function () {
+        const partner = MG.currentPartner();
+        const fb = document.getElementById('dzFb');
+        if (!partner) {
+          fb.className = 'feedback bad';
+          fb.textContent = '现在还没有人能陪你一起想。继续读，会有人来。';
+          return;
+        }
+        const open = MG.deduceRecipes().filter(function (r) {
+          return !S.deductions.includes(r.out) && MG.hasClue(r.a) && MG.hasClue(r.b);
+        });
+        if (!open.length) {
+          fb.className = 'feedback bad';
+          fb.textContent = partner.who + '：「眼前这些线索，还拼不成一句话。」';
+          return;
+        }
+        fb.className = 'feedback ok';
+        fb.textContent = partner.who + '：「有两条线索是一路的——' + open[0].why + '。你把它们放到一起试试。」';
+        MG.notePartnerHelp();
+        MG.AUD.sfx('click');
+      };
+    }
+
+    const foundHtml = found.length
+      ? '<div class="group-title">已 得 出 的 结 论<span class="cnt">' + found.length + ' / ' + MG.deduceRecipes().length + '</span></div>' +
+      found.map(function (id) {
+        return '<div class="deduce-done"><b>' + esc(CLUES[id].t) + '</b><br>' + esc(CLUES[id].d) + '</div>';
+      }).join('')
+      : '<div class="empty-tip">推演板还是空的。<br>把两条已经入册的线索放在一起。</div>';
+
+    openDrawer(head('推 演 板', '两条线索，一个结论') +
+      '<div id="deduceBox"></div>' +
+      '<div style="margin-top:22px">' + foundHtml + '</div>');
+    paint();
+  }
+
+  /* ---------------- 人物 ---------------- */
+  function openChars(tab) {
+    tab = tab || 'book';
+    const tabs = [['book', '手稿'], ['real', '现实'], ['old', '旧档'], ['night', '魇']].map(function (t) {
+      return '<button class="tab ' + (tab === t[0] ? 'on' : '') + '" data-tab="' + t[0] + '">' + t[1] + '</button>';
+    }).join('');
+    const list = (CHARS[tab] || []).map(function (c) {
+      return '<div class="char-item"><span class="cn">' + esc(c.n) + '</span><span class="cw">' + esc(c.w) + '</span><p>' + esc(c.d) + '</p></div>';
+    }).join('');
+    openDrawer(head('人 物', '把每个人都当作证词来读') + '<div class="tabs">' + tabs + '</div>' + list);
+    MG.$$('.tab').forEach(function (b) { b.onclick = function () { openChars(b.dataset.tab); }; });
+  }
+
+  /* ---------------- 地图选择 ---------------- */
+  function openMapSelect() {
+    const cards = Object.keys(MAPS).map(function (k) {
+      const m = MAPS[k], unlocked = MG.flag(m.flag), total = Object.keys(SCENES[k] || {}).length, got = MG.sceneProgress(k);
+      return '<button class="map-card ' + (unlocked ? '' : 'locked') + '" data-map="' + k + '">' +
+        '<b>' + esc(m.title) + '</b><span class="ed">' + esc(m.layer) + '</span>' +
+        '<p>' + esc(m.intro) + '</p>' +
+        '<div class="prog"><div class="bar" style="flex:1"><i style="width:' + (total ? Math.round(got / total * 100) : 0) + '%"></i></div><span>' + got + '/' + total + '</span></div>' +
+        (unlocked ? '' : '<p style="color:var(--bad)">尚未解锁</p>') +
+        '</button>';
+    }).join('');
+    openDrawer(head('地 图', '七张地图，四桩案子') + cards);
+    MG.$$('.map-card').forEach(function (b) {
+      b.onclick = function () {
+        const k = b.dataset.map;
+        if (b.classList.contains('locked')) { MG.toast('这张地图还没打开。'); return; }
+        closeDrawer();
+        MG.gotoMap(k);
+      };
+    });
+  }
+
+  /* ---------------- 章节列表 ---------------- */
+  function openChapters() {
+    let lastAct = null;
+    const afterOpen = MG.flag('after');
+    const pastOpen = MG.flag('past');
+    const readerOpen = MG.flag('reader');
+    const rows = [];
+    CHAPTERS.forEach(function (c, i) {
+      if (c.act >= 10 && !readerOpen) return;
+      if (c.act >= 8 && !pastOpen) return;
+      if (c.act >= 6 && !afterOpen) return;
+      const locked = i > (MG.state.maxChapter || 0);
+      const actHead = (c.act !== lastAct) ? (function () { lastAct = c.act; const a = ACTS[c.act]; return '<div class="group-title">' + esc(a.no + ' · ' + a.name) + '<span class="cnt">' + esc(a.sub) + '</span></div>'; })() : '';
+      rows.push(actHead + '<button class="opt" data-i="' + i + '" ' + (locked ? 'disabled' : '') + ' style="display:block;width:100%;margin-bottom:7px;opacity:' + (locked ? '.4' : '1') + '">' +
+        '<b style="font-size:13px;letter-spacing:1px">' + esc(c.n) + ' · ' + esc(c.title) + '</b>' +
+        (c.puzzle && MG.solved(c.puzzle.id) ? '<span class="sub">✓ 谜题已解</span>' : (locked ? '<span class="sub">未解锁</span>' : '')) +
+        '</button>');
+    });
+    const canPast = afterOpen && !pastOpen && MG.meta.ends && (MG.meta.ends.e11 || MG.meta.ends.e12);
+    const canReader = pastOpen && !readerOpen && MG.meta.ends && MG.meta.ends.e13;
+    openDrawer(head('章 节', '共 ' + CHAPTERS.length + ' 节 · 已读至 ' + ((MG.state.maxChapter || 0) + 1)) +
+      (afterOpen && (MG.state.maxChapter || 0) < 25
+        ? '<div class="actions" style="margin-bottom:12px"><button class="btn gold" id="chapAfter">开始后日谈 · 二〇二四</button></div>'
+        : '') +
+      (canPast
+        ? '<div class="actions" style="margin-bottom:12px"><button class="btn gold" id="chapPast">翻开《鹊桥》· 一九四七</button></div>'
+        : '') +
+      (canReader
+        ? '<div class="actions" style="margin-bottom:12px"><button class="btn gold" id="chapReader">一年后 · 第七个读者</button></div>'
+        : '') +
+      rows.join('') +
+      (!afterOpen ? '<div class="empty-tip" style="padding:14px 10px">后日谈 · 二〇二四 会在真结局「双书」之后解锁。</div>'
+        : !pastOpen ? '<div class="empty-tip" style="padding:14px 10px">《鹊桥》· 一九四七 会在后日谈结局之后翻开。</div>'
+          : !readerOpen ? '<div class="empty-tip" style="padding:14px 10px">第七个读者 · 二〇二五 会在《鹊桥》「桥下」结局之后开始。</div>' : ''));
+    const ca = document.getElementById('chapAfter');
+    if (ca) ca.onclick = function () {
+      closeDrawer();
+      MG.setFlag('after');
+      MG.unlockAch('return24');
+      MG.gotoChapter(25);
+    };
+    const cp = document.getElementById('chapPast');
+    if (cp) cp.onclick = function () {
+      closeDrawer();
+      MG.setFlag('after');
+      MG.setFlag('past');
+      MG.unlockAch('past');
+      MG.gotoChapter(31);
+    };
+    const cr = document.getElementById('chapReader');
+    if (cr) cr.onclick = function () {
+      closeDrawer();
+      MG.setFlag('after');
+      MG.setFlag('past');
+      MG.setFlag('reader');
+      MG.unlockAch('reader25');
+      MG.gotoChapter(37);
+    };
+    MG.$$('.opt').forEach(function (b) {
+      if (b.disabled) return;
+      b.onclick = function () {
+        closeDrawer();
+        MG.gotoChapter(+b.dataset.i);
+      };
+    });
+  }
+
+  /* ---------------- 夜巡七声 ---------------- */
+  let omenSeq = 0;
+  function playOmenFx(o) {
+    const host = document.getElementById('omenFx');
+    if (!host || !o) return;
+    const seq = ++omenSeq;
+    const bits = {
+      door: '<div class="ox-door"></div>',
+      mirror: '<div class="ox-mirror"></div>',
+      page: '<div class="ox-page"></div>',
+      clock: '<div class="ox-clock">03:33</div>',
+      bird: '<div class="ox-bird"></div>',
+      breath: '<div class="ox-breath"></div>',
+      name: '<div class="ox-name">沈知夏</div>'
+    };
+    host.className = 'omen-fx show omen-' + o.fx;
+    host.innerHTML = bits[o.fx] || '';
+    MG.AUD.sfx(o.sfx || 'whisper');
+    if (MG.settings.horrorFx) MG.whisper(o.line);
+    if (o.fx === 'door' || o.fx === 'name') {
+      document.body.classList.add('omen-shake');
+      setTimeout(function () { document.body.classList.remove('omen-shake'); }, 760);
+    }
+    setTimeout(function () {
+      if (seq !== omenSeq) return;
+      host.className = 'omen-fx';
+      host.innerHTML = '';
+    }, 3200);
+  }
+
+  function openOmens() {
+    if (typeof OMENS === 'undefined') return;
+    const got = MG.omenCount();
+    const cards = OMENS.map(function (o) {
+      const has = MG.hasOmen(o.id);
+      const when = has ? MG.fmtDate(MG.meta.omens[o.id]).slice(5, 16) : '';
+      return '<div class="omen-card ' + (has ? 'got' : 'locked') + '">' +
+        '<div class="oc-icon">' + esc(has ? o.icon : '？') + '</div>' +
+        '<div class="oc-body"><b>' + esc(has ? o.t : '尚未出现') + '</b>' +
+        '<span>' + esc(has ? o.d : '它会在你读书的时候自己出现。') + '</span>' +
+        (has ? '<i>' + esc(when) + '</i>' : '') + '</div></div>';
+    }).join('');
+    openDrawer(head('夜 巡 手 记', got + ' / ' + OMENS.length) +
+      '<p class="note" style="margin-bottom:14px">它们不是线索，也不会挡路。它们只是在你读得太久的时候，从书页背面翻出来。</p>' +
+      cards +
+      (got >= OMENS.length
+        ? '<div class="omen-final"><b>七声入耳</b><span>你已经听完了七种征兆。下一次，轮到你出声。</span></div>'
+        : '<div class="empty-tip" style="padding:12px 0">集齐七种，解锁「七声入耳」。</div>'));
+  }
+
+  /* ---------------- 成就 ---------------- */
+  function openAch() {
+    const got = Object.keys(MG.meta.ach || {}).length;
+    const list = Object.keys(ACHS).map(function (id) {
+      const a = ACHS[id], has = !!MG.meta.ach[id];
+      return '<div class="ach ' + (has ? 'got' : 'locked') + '"><div class="medal">' + (has ? '✦' : '·') + '</div>' +
+        '<div><b>' + (has ? esc(a.t) : '？？？') + '</b><span>' + (has ? esc(a.d) : '尚未解锁') + '</span></div>' +
+        (has ? '<span class="when">' + esc(MG.fmtDate(MG.meta.ach[id]).slice(5)) + '</span>' : '') + '</div>';
+    }).join('');
+    openDrawer(head('成 就', got + ' / ' + Object.keys(ACHS).length) + list);
+  }
+
+  /* ---------------- 结局图鉴 ---------------- */
+  function openEnds() {
+    const got = Object.keys(MG.meta.ends || {}).length;
+    const list = Object.keys(ENDINGS).map(function (id) {
+      const e = ENDINGS[id], has = !!MG.meta.ends[id];
+      return '<div class="ach ' + (has ? 'got' : 'locked') + '"><div class="medal">' + (has ? '✦' : '？') + '</div>' +
+        '<div><b>' + (has ? esc(e.t) : '？？？') + '</b><span>' + (has ? esc(e.tag) + ' · ' + esc(e.gallery || '已见证') : '尚未见证') + '</span></div></div>';
+    }).join('');
+    openDrawer(head('结 局 图 鉴', got + ' / ' + Object.keys(ENDINGS).length) +
+      '<p style="font-size:12px;color:var(--warn);line-height:1.9;margin-bottom:12px">证据的多寡、录音带、一九八四年的旧账，都会改变结局。同一个凶手，可能有四种收场。</p>' + list);
+  }
+
+  /* ---------------- 回顾 ---------------- */
+  function openLog() {
+    const items = MG.backlog().slice(-160).map(function (l) {
+      return '<div class="logitem ' + (l.cls || '') + '"><span class="who">' + esc(l.who || '') + '</span>' + esc(l.text) + '</div>';
+    }).join('');
+    openDrawer(head('回 顾', '本次阅读的前情') + (items || '<div class="empty-tip">还没有读到哪里。</div>'));
+  }
+
+  /* ---------------- 设置 ---------------- */
+  function openSettings() {
+    const s = MG.settings;
+    const seg = function (key, opts, cur) {
+      return '<div class="seg">' + opts.map(function (o) {
+        return '<button data-set="' + key + '" data-v="' + o[0] + '" class="' + (cur === o[0] ? 'on' : '') + '">' + o[1] + '</button>';
+      }).join('') + '</div>';
+    };
+    const sw = function (key, on) {
+      return '<div class="switch ' + (on ? 'on' : '') + '" data-sw="' + key + '" role="switch" aria-checked="' + (on ? 'true' : 'false') + '" tabindex="0"></div>';
+    };
+    openDrawer(head('设 置', '这些开关只影响这台电脑上的这本书') +
+      '<div class="setrow"><div><div class="st">打字机效果</div><div class="ss">正文逐字浮现。单击正文可以跳过。</div></div><div class="sc">' + sw('typewriter', s.typewriter) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">文字速度</div><div class="ss">慢 / 常速 / 快 / 关闭逐字动画</div></div><div class="sc">' + seg('speed', [[1, '慢'], [2, '常速'], [3, '快'], [4, '关']], s.speed) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">音效</div><div class="ss">翻页、线索、错误与成就。</div></div><div class="sc">' + sw('sfx', s.sfx) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">环境音</div><div class="ss">雨声、低鸣与偶尔的喜鹊。全部由浏览器实时合成。</div></div><div class="sc">' + sw('ambience', s.ambience) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">页边批注</div><div class="ss">显示岳鸣山写在稿纸边上的字。</div></div><div class="sc">' + sw('annotations', s.annotations) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">油画插画</div><div class="ss">章节/地图横幅，以及宽屏两侧的挂画。</div></div><div class="sc">' + sw('art', s.art) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">恐怖特效</div><div class="ss">低语、闪帧与心跳。心脏不适者建议关闭。</div></div><div class="sc">' + sw('horrorFx', s.horrorFx) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">动态演出</div><div class="ss">天气、缓慢推镜、视差与烛光。关闭后画面静止。</div></div><div class="sc">' + sw('dynamic', s.dynamic) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">夜巡事件</div><div class="ss">读书时随机出现的七种征兆。集齐可解锁「七声入耳」。</div></div><div class="sc">' + sw('omens', s.omens) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">减少动画</div><div class="ss">关闭粒子、闪烁与打字机，适合晕动敏感者。</div></div><div class="sc">' + sw('reduceMotion', s.reduceMotion) + '</div></div>' +
+      '<div class="group-title">存 档</div>' +
+      '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
+      '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.8 · 41 节 · 45 场景 · 94 条线索 · 49 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+
+    MG.$$('[data-sw]').forEach(function (el) {
+      const toggle = function () {
+        const k = el.dataset.sw;
+        MG.setSetting(k, !MG.settings[k]);
+        el.classList.toggle('on', MG.settings[k]);
+        el.setAttribute('aria-checked', MG.settings[k] ? 'true' : 'false');
+        MG.AUD.sfx('click');
+        if (k === 'ambience') { MG.AUD.setTheme(document.body.dataset.theme); if (MG.settings.ambience) MG.AUD.unlock(); }
+        if (k === 'reduceMotion') { MG.applySettings(); if (MG.settings.reduceMotion) MG.stopHaunt(); else MG.scheduleHaunt(); }
+        if (k === 'art') { updateSideArt(); }
+        if (k === 'dynamic') { MG.applySettings(); updateAtmosphere(); }
+        if (k === 'omens') { if (MG.settings.omens) MG.scheduleHaunt(); else MG.stopHaunt(); }
+      };
+      el.onclick = toggle;
+      el.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } };
+    });
+    MG.$$('[data-set="speed"]').forEach(function (b) {
+      b.onclick = function () {
+        MG.setSetting('speed', +b.dataset.v);
+        MG.AUD.sfx('click');
+        openSettings();
+      };
+    });
+    document.getElementById('setSlots').onclick = openSlots;
+    document.getElementById('setReset').onclick = function () {
+      if (!confirm('这会清空自动存档、三个存档位、成就与结局图鉴。确定吗？')) return;
+      if (!confirm('最后确认：所有进度都将消失，无法恢复。')) return;
+      MG.hardReset();
+      closeDrawer();
+    };
+  }
+
+  /* ---------------- 存档位 ---------------- */
+  function openSlots() {
+    const rows = [];
+    for (let i = 1; i <= MG.SLOT_COUNT; i++) {
+      const info = MG.slotInfo(i);
+      rows.push('<div class="slot ' + (info ? '' : 'empty') + '">' +
+        '<div class="sn">存档 ' + i + '</div>' +
+        '<div class="sd"><b>' + (info ? esc(info.title) + ' · 第 ' + (info.chapter + 1) + ' 章' : '空') + '</b>' +
+        '<span>' + (info ? esc(MG.fmtDate(info.savedAt)) + ' · 线索 ' + info.clues + (info.ended ? ' · 已通关' : '') : '尚未使用') + '</span></div>' +
+        '<div class="sa"><button class="btn tiny" data-save="' + i + '">存入</button>' +
+        (info ? '<button class="btn tiny ghost" data-load="' + i + '">读取</button><button class="btn tiny ghost" data-del="' + i + '">删除</button>' : '') +
+        '</div></div>');
+    }
+    openDrawer(head('存 档', '自动存档之外，还有三个位置') +
+      rows.join('') +
+      '<div class="group-title">存 档 码</div>' +
+      '<p style="font-size:11.5px;color:var(--ink-soft);line-height:1.9">把这段文字复制到别的地方，就能在另一台电脑上继续读。粘贴别人的存档码后点「载入」。</p>' +
+      '<textarea class="savecode" id="codeBox" placeholder="MQ3.……"></textarea>' +
+      '<div class="actions" style="margin-top:10px"><button class="btn tiny" id="codeExport">导出当前进度</button>' +
+      '<button class="btn tiny ghost" id="codeImport">载入存档码</button></div>');
+    MG.$$('[data-save]').forEach(function (b) {
+      b.onclick = function () { MG.saveSlot(+b.dataset.save); openSlots(); };
+    });
+    MG.$$('[data-load]').forEach(function (b) {
+      b.onclick = function () {
+        if (!confirm('读取存档会覆盖当前进度。确定吗？')) return;
+        closeDrawer();
+        MG.loadSlot(+b.dataset.load);
+      };
+    });
+    MG.$$('[data-del]').forEach(function (b) {
+      b.onclick = function () {
+        if (!confirm('删除这个存档位？')) return;
+        MG.deleteSlot(+b.dataset.del); openSlots();
+      };
+    });
+    document.getElementById('codeExport').onclick = function () {
+      const box = document.getElementById('codeBox');
+      box.value = MG.exportSave();
+      box.select();
+      try { document.execCommand('copy'); MG.toast('存档码已生成并尝试复制。'); }
+      catch (e) { MG.toast('存档码已生成，请手动复制。'); }
+    };
+    document.getElementById('codeImport').onclick = function () {
+      const v = document.getElementById('codeBox').value.trim();
+      if (!v) { MG.toast('请先粘贴存档码。'); return; }
+      if (MG.importSave(v)) { closeDrawer(); }
+    };
+  }
+
+  /* ---------------- 关于 ---------------- */
+  function openAbout() {
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.8') +
+      '<div class="paras" style="font-size:14px">' +
+      '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
+      '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
+      '<p>你可以随时打开通讯器找人说话；解谜卡住时，也可以叫一位搭档坐到对面，一起看题。</p>' +
+      '<p>本作灵感致敬安东尼·霍洛维茨《喜鹊谋杀案》，剧情、人物、童谣与全部谜题均为独立创作。</p></div>' +
+      '<div class="group-title">版 本</div>' +
+      '<div class="ev"><span>章节</span><i>' + CHAPTERS.length + ' 节 · 五幕 + 后日谈 + 书中书 + 第七个读者</i></div>' +
+      '<div class="ev"><span>场景</span><i>' + MG.totalScenes() + ' 个 · 七张地图</i></div>' +
+      '<div class="ev"><span>线索</span><i>' + MG.totalClues() + ' 条 · 含 ' + DEDUCE.length + ' 条推演结论</i></div>' +
+      '<div class="ev"><span>谜题</span><i>' + MG.allPuzzles().length + ' 个 · 七种类型</i></div>' +
+      '<div class="ev"><span>对话</span><i>' + Object.keys(DIALOGUES).length + ' 人 · ' + MG.totalTopics() + ' 个话题</i></div>' +
+      '<div class="ev"><span>搭档</span><i>' + COMPANIONS.length + ' 位 · 可随时陪解</i></div>' +
+      '<div class="ev"><span>结局</span><i>' + Object.keys(ENDINGS).length + ' 种 · 含隐藏结局</i></div>' +
+      '<div class="ev"><span>成就</span><i>' + Object.keys(ACHS).length + ' 项</i></div>' +
+      '<div class="ev"><span>插画</span><i>' + GALLERY.length + ' 幅 · 宽屏两侧挂画</i></div>' +
+      '<div class="ev"><span>场景画</span><i>8 幅专属 · 其余裁地图</i></div>' +
+      '<div class="ev"><span>动态</span><i>天气 · 推镜 · 视差 · 七声夜巡</i></div>' +
+      '<div class="group-title">操 作</div>' +
+      '<p style="font-size:12.5px;color:var(--ink-soft);line-height:2">T 对话 · M 地图 · C 线索 · I 证物 · D 推演 · G 画册 · L 回顾 · Esc 关闭面板 · 单击正文跳过打字动画</p>' +
+      '<div style="margin-top:16px;font-size:11px;color:var(--ink-dim)">离线单文件工程 · 无网络请求 · 存档保存在本机浏览器</div>');
+  }
+
+  /* ---------------- 路由 ---------------- */
+  function render() {
+    const S = MG.state;
+    if (lastRunAt !== null && S.startedAt !== lastRunAt) {
+      Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
+      Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
+      talkWho = null; chatWho = null;
+      ['chat', 'talk'].forEach(function (id) {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('open');
+      });
+      document.body.style.overflow = '';
+    }
+    lastRunAt = S.startedAt;
+    updateChrome();
+    try {
+      if (S.screen === 'title') renderTitle();
+      else if (S.screen === 'chapter') renderChapter(S.chapter || 0);
+      else if (S.screen === 'map') renderMap(S.map);
+      else if (S.screen === 'scene') renderScene(S.map, S.scene);
+      else if (S.screen === 'ending') renderEnding();
+      else renderTitle();
+    } catch (err) {
+      console.error(err);
+      document.getElementById('main').innerHTML = '<div class="paper chapter"><h2>书页卡住了</h2>' +
+        '<p class="note">读取这一页时出了错。你可以回到封面继续，进度不会丢。</p>' +
+        '<div class="actions"><button class="btn" id="errHome">回到封面</button></div></div>';
+      const b = document.getElementById('errHome');
+      if (b) b.onclick = function () { MG.go('title'); };
+    }
+    updateAtmosphere();
+    updateSideArt();
+    checkGalleryAll();
+    try { window.scrollTo({ top: 0, behavior: 'auto' }); } catch (e) { window.scrollTo(0, 0); }
+    // 顶栏按钮只在渲染后绑定一次
+    if (!render.bound) {
+      bindTopbar();
+      render.bound = true;
+    }
+    MG.checkDeduceReady();
+  }
+
+  function bindTopbar() {
+    MG.$$('[data-act]').forEach(function (b) {
+      b.onclick = function () {
+        const a = b.dataset.act;
+        MG.AUD.sfx('click');
+        if (a === 'clues') openClues();
+        else if (a === 'items') openItems();
+        else if (a === 'deduce') openDeduce();
+        else if (a === 'chars') openChars();
+        else if (a === 'chat') openChat();
+        else if (a === 'map') openMapSelect();
+        else if (a === 'chapters') openChapters();
+        else if (a === 'ach') openAch();
+        else if (a === 'ends') openEnds();
+        else if (a === 'omens') openOmens();
+        else if (a === 'gallery') openGallery();
+        else if (a === 'log') openLog();
+        else if (a === 'settings') openSettings();
+      };
+    });
+    const d = document.getElementById('drawer');
+    if (d) d.onclick = function (e) { if (e.target === d) closeDrawer(); };
+    const t = document.getElementById('talk');
+    if (t) t.onclick = function (e) { if (e.target === t) closeTalk(); };
+    const c = document.getElementById('chat');
+    if (c) c.onclick = function (e) { if (e.target === c) closeChat(); };
+    document.addEventListener('mg:omen', function (e) {
+      playOmenFx(e.detail);
+      updateChrome();
+    });
+    if (window.matchMedia && window.matchMedia('(pointer:fine)').matches) {
+      document.addEventListener('pointermove', function (e) {
+        if (!MG.settings.dynamic || MG.settings.reduceMotion) return;
+        const x = (e.clientX / window.innerWidth - .5) * 2;
+        const y = (e.clientY / window.innerHeight - .5) * 2;
+        document.documentElement.style.setProperty('--mx', x.toFixed(3));
+        document.documentElement.style.setProperty('--my', y.toFixed(3));
+      }, { passive: true });
+      document.addEventListener('pointerleave', function () {
+        document.documentElement.style.setProperty('--mx', '0');
+        document.documentElement.style.setProperty('--my', '0');
+      });
+    }
+  }
+
+  return {
+    render: render,
+    renderTitle: renderTitle,
+    closeDrawer: closeDrawer,
+    openDrawer: openDrawer,
+    openSettings: openSettings,
+    openClues: openClues,
+    openItems: openItems,
+    openDeduce: openDeduce,
+    openChars: openChars,
+    openMapSelect: openMapSelect,
+    openChapters: openChapters,
+    openAch: openAch,
+    openEnds: openEnds,
+    openOmens: openOmens,
+    openGallery: openGallery,
+    openTalk: openTalk,
+    closeTalk: closeTalk,
+    openChat: openChat,
+    closeChat: closeChat,
+    openLog: openLog,
+    openSlots: openSlots,
+    set resumeScreen(v) { resumeScreen = v; },
+    get resumeScreen() { return resumeScreen; },
+    finishType: finishType
+  };
+})();
