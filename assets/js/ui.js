@@ -230,7 +230,7 @@ const UI = (function () {
       '<div class="title-seal">七</div>' +
       '</div>' +
       '<div class="title-menu">' +
-      '<div class="menu-label">完 全 版 · 四 十 一 节 · 二 十 幅 插 画</div>' +
+      '<div class="menu-label">完 全 版 · 四 十 一 节 · 全 案 红 线</div>' +
       (hasSave
         ? '<button class="menu-btn primary" id="tContinue">继续上次进度<span class="sub">' + esc(resumeLabel()) + '</span></button>' +
         '<button class="menu-btn" id="tNew">重新翻开这本书<span class="sub">新游戏 · 保留成就与图鉴</span></button>'
@@ -506,7 +506,7 @@ const UI = (function () {
             ? '你从一九八四年的雨里抬起头。窗外的天已经黑透了，手边的茶凉成一块铁。\n你把最后一章压在枕头底下，和衣躺下。\n三点三十三分，你被翻书的声音吵醒。'
             : ch.act === 2
               ? '你把手稿翻到最后一页。在「一九八四年」五个字下面，岳鸣山画了一条很轻的线。\n现在你知道了：这本书不是一本。它是两本，一本压着另一本。'
-              : '书里的白羽停在最要紧的一句话上。书外，一个七十岁的老人从阳台上落下去。\n你合上手稿，听见自己的心跳。这不是一本书的结局，这是一封遗书的开头。';
+              : '书里的白羽停在最要紧的一句话上。书外，一个四十六岁的老人从阳台上落下去。\n你合上手稿，听见自己的心跳。这不是一本书的结局，这是一封遗书的开头。';
     document.getElementById('main').innerHTML =
       '<div class="paper interlude">' +
       '<div class="act-no">' + esc(act.no) + ' · ' + esc(ch.title) + '</div>' +
@@ -1669,6 +1669,172 @@ const UI = (function () {
         : '<div class="empty-tip" style="padding:12px 0">集齐七种，解锁「七声入耳」。</div>'));
   }
 
+  /* ---------------- 全案时间轴（红线） ---------------- */
+  let cwSel = null;
+
+  function openCaseWall() {
+    if (!MG.caseWallUnlocked()) {
+      MG.toast('等二〇二五年的账读完，再打开全案。');
+      return;
+    }
+    cwSel = null;
+    renderCaseWall();
+    document.getElementById('casewall').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+
+  function closeCaseWall() {
+    const el = document.getElementById('casewall');
+    if (el) el.classList.remove('open');
+    cwSel = null;
+    document.body.style.overflow = '';
+  }
+
+  function cwCard(e, placed) {
+    const ok = MG.needOk(e.need || {});
+    return '<button class="cw-card ' + (placed ? 'placed ' : '') + (ok ? '' : 'locked') + '" ' +
+      'data-card="' + esc(e.id) + '" data-year="' + e.y + '" draggable="' + (ok && !placed ? 'true' : 'false') + '" ' +
+      (ok ? '' : 'disabled') + '>' +
+      '<b>' + esc(e.t) + '</b>' +
+      '<span class="cw-card-d">' + esc(ok ? e.d : '档案未齐 · 继续读') + '</span>' +
+      (placed ? '' : '<span class="cw-card-go">拖 / 点选</span>') +
+      '</button>';
+  }
+
+  function renderCaseWall() {
+    const P = MG.meta.casewall || {};
+    const pr = MG.caseWallProgress();
+    const cols = TIMELINE_YEARS.map(function (col) {
+      const cards = TIMELINE.filter(function (e) { return e.y === col.y && P[e.id]; });
+      return '<div class="cw-col" data-year="' + col.y + '">' +
+        '<header><b>' + esc(col.label) + '</b><span>' + esc(col.sub) + '</span></header>' +
+        '<div class="cw-stack">' + (cards.map(function (e) { return cwCard(e, true); }).join('') ||
+          '<div class="cw-empty">放这里</div>') + '</div></div>';
+    }).join('');
+    const left = TIMELINE.filter(function (e) { return !P[e.id]; });
+    const done = pr.total > 0 && pr.done >= pr.total;
+    const bar = pr.total ? Math.round(pr.done / pr.total * 100) : 0;
+    document.getElementById('cwBody').innerHTML =
+      '<div class="cw-head"><div><div class="cw-kicker">全 案 · 红 线</div>' +
+      '<h2>把每张卡片放回它的年份</h2>' +
+      '<p>不用按顺序。放错会退回来；放对的地方，会自己牵出红线。</p></div>' +
+      '<div class="cw-score"><b>' + pr.done + '</b><span>/ ' + pr.total + ' 归档</span></div>' +
+      '<button class="close-x" id="cwClose" aria-label="合上案卷">✕</button></div>' +
+      '<div class="cw-bar"><i style="width:' + bar + '%"></i></div>' +
+      '<div class="cw-board" id="cwBoard"><svg class="cw-lines" id="cwLines" aria-hidden="true"></svg>' +
+      '<div class="cw-cols">' + cols + '</div></div>' +
+      '<div class="cw-tray"><div class="cw-tray-head"><b>未归档</b><span>拖动卡片，或先点卡片、再点年份</span>' +
+      (done ? '<button class="btn tiny gold" id="cwAgain">重看全案</button>' : '') + '</div>' +
+      '<div class="cw-tray-cards">' + (left.length ? left.map(function (e) { return cwCard(e, false); }).join('') :
+        '<div class="cw-tray-empty">全部归档。红线的尽头，是一双手。</div>') + '</div></div>' +
+      (done ? '<div class="cw-complete"><b>全案已归档</b><span>十三个事件，五个年份，同一种手法。</span>' +
+        '<button class="btn tiny gold" id="cwFinal">看全案复盘</button></div>' : '');
+
+    document.getElementById('cwClose').onclick = closeCaseWall;
+    const again = document.getElementById('cwAgain');
+    if (again) again.onclick = showCaseFinal;
+    const fin = document.getElementById('cwFinal');
+    if (fin) fin.onclick = showCaseFinal;
+
+    const body = document.getElementById('cwBody');
+    body.querySelectorAll('.cw-col').forEach(function (col) {
+      col.onclick = function () {
+        if (!cwSel) return;
+        tryCasePlace(cwSel, col.dataset.year, col);
+      };
+      col.ondragover = function (ev) { ev.preventDefault(); col.classList.add('over'); };
+      col.ondragleave = function () { col.classList.remove('over'); };
+      col.ondrop = function (ev) {
+        ev.preventDefault();
+        col.classList.remove('over');
+        tryCasePlace(ev.dataTransfer.getData('text/plain'), col.dataset.year, col);
+      };
+    });
+    body.querySelectorAll('.cw-card').forEach(function (card) {
+      if (card.classList.contains('placed') || card.classList.contains('locked')) return;
+      card.onclick = function (ev) {
+        ev.stopPropagation();
+        cwSel = card.dataset.card;
+        body.querySelectorAll('.cw-card').forEach(function (c) { c.classList.toggle('sel', c === card); });
+        MG.AUD.sfx('click');
+      };
+      card.ondragstart = function (ev) {
+        cwSel = card.dataset.card;
+        ev.dataTransfer.setData('text/plain', card.dataset.card);
+        ev.dataTransfer.effectAllowed = 'move';
+      };
+    });
+    requestAnimationFrame(drawCaseLines);
+  }
+
+  function tryCasePlace(id, year, col) {
+    if (!id) return;
+    if (MG.caseWallPlace(id, year)) {
+      cwSel = null;
+      MG.AUD.sfx('ok');
+      renderCaseWall();
+      if (MG.caseWallDone()) setTimeout(showCaseFinal, 620);
+    } else {
+      if (col) {
+        col.classList.add('bad');
+        setTimeout(function () { col.classList.remove('bad'); }, 460);
+      }
+      MG.AUD.sfx('bad');
+      MG.toast('这一年不对。再看一眼卡片上的线索。');
+    }
+  }
+
+  function drawCaseLines() {
+    const svg = document.getElementById('cwLines');
+    const board = document.getElementById('cwBoard');
+    if (!svg || !board) return;
+    const br = board.getBoundingClientRect();
+    if (!br.width || !br.height) return;
+    const P = MG.meta.casewall || {};
+    svg.setAttribute('viewBox', '0 0 ' + br.width + ' ' + br.height);
+    let out = '';
+    TIMELINE.forEach(function (e) {
+      if (!P[e.id]) return;
+      (e.links || []).forEach(function (lid) {
+        if (!P[lid]) return;
+        const a = board.querySelector('[data-card="' + e.id + '"]');
+        const b = board.querySelector('[data-card="' + lid + '"]');
+        if (!a || !b) return;
+        const ar = a.getBoundingClientRect(), brr = b.getBoundingClientRect();
+        const x1 = ar.left - br.left + ar.width * .5, y1 = ar.top - br.top + ar.height * .5;
+        const x2 = brr.left - br.left + brr.width * .5, y2 = brr.top - br.top + brr.height * .5;
+        const dx = Math.max(40, Math.abs(x2 - x1) * .45);
+        out += '<path class="cw-line" pathLength="100" d="M' + x1.toFixed(1) + ' ' + y1.toFixed(1) +
+          ' C' + (x1 + dx).toFixed(1) + ' ' + y1.toFixed(1) + ' ' + (x2 - dx).toFixed(1) + ' ' + y2.toFixed(1) +
+          ' ' + x2.toFixed(1) + ' ' + y2.toFixed(1) + '"/>';
+      });
+    });
+    svg.innerHTML = out;
+  }
+
+  function showCaseFinal() {
+    if (!MG.caseWallDone()) return;
+    const host = document.getElementById('cwBody');
+    if (!host || host.querySelector('.cw-final')) return;
+    const el = document.createElement('div');
+    el.className = 'cw-final';
+    el.innerHTML = '<div class="cw-final-card">' +
+      '<div class="cw-kicker">全 案 · 红 线</div>' +
+      '<h2>四代人的账</h2>' +
+      '<div class="cw-years">1947 — 1984 — 2011 — 2024 — 2025</div>' +
+      '<p>一九四七，桥断了，老鲁替罪。<br>一九八四，书款短了，何秀云坠楼。<br>' +
+      '二〇一一，版税少了，岳鸣山坠楼。<br>二〇二四，陈默发现铁盒，被剪断安全扣。<br>' +
+      '二〇二五，沈晚读到最后一页，被合上。</p>' +
+      '<blockquote>「把账做平，把活人做成沉默。」</blockquote>' +
+      '<p class="cw-final-last">四代人，一双手法。<br>这一次，账在你手里。</p>' +
+      '<button class="btn" id="cwFinalClose">合 上 案 卷</button></div>';
+    host.appendChild(el);
+    const btn = document.getElementById('cwFinalClose');
+    if (btn) btn.onclick = closeCaseWall;
+    MG.AUD.sfx('heart');
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -1726,7 +1892,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.8 · 41 节 · 45 场景 · 94 条线索 · 49 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.9 · 41 节 · 45 场景 · 94 条线索 · 50 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -1812,7 +1978,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.8') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.9') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -1830,6 +1996,7 @@ const UI = (function () {
       '<div class="ev"><span>插画</span><i>' + GALLERY.length + ' 幅 · 宽屏两侧挂画</i></div>' +
       '<div class="ev"><span>场景画</span><i>8 幅专属 · 其余裁地图</i></div>' +
       '<div class="ev"><span>动态</span><i>天气 · 推镜 · 视差 · 七声夜巡</i></div>' +
+      '<div class="ev"><span>案卷</span><i>13 事件 · 5 年份 · 红线</i></div>' +
       '<div class="group-title">操 作</div>' +
       '<p style="font-size:12.5px;color:var(--ink-soft);line-height:2">T 对话 · M 地图 · C 线索 · I 证物 · D 推演 · G 画册 · L 回顾 · Esc 关闭面板 · 单击正文跳过打字动画</p>' +
       '<div style="margin-top:16px;font-size:11px;color:var(--ink-dim)">离线单文件工程 · 无网络请求 · 存档保存在本机浏览器</div>');
@@ -1842,7 +2009,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk'].forEach(function (id) {
+      ['chat', 'talk', 'casewall'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -1892,6 +2059,7 @@ const UI = (function () {
         else if (a === 'ach') openAch();
         else if (a === 'ends') openEnds();
         else if (a === 'omens') openOmens();
+        else if (a === 'casewall') openCaseWall();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -1903,6 +2071,8 @@ const UI = (function () {
     if (t) t.onclick = function (e) { if (e.target === t) closeTalk(); };
     const c = document.getElementById('chat');
     if (c) c.onclick = function (e) { if (e.target === c) closeChat(); };
+    const cw = document.getElementById('casewall');
+    if (cw) cw.onclick = function (e) { if (e.target === cw) closeCaseWall(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -1937,6 +2107,8 @@ const UI = (function () {
     openAch: openAch,
     openEnds: openEnds,
     openOmens: openOmens,
+    openCaseWall: openCaseWall,
+    closeCaseWall: closeCaseWall,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,

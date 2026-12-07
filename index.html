@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<meta name="description" content="《喜鹊谜案 · 七声秘密》完全版 —— 五幕推理·解谜游戏：手稿里的凶案、听鹊轩的坠楼、一九八四年的旧账，以及十三年后的后日谈。">
+<meta name="description" content="《喜鹊谜案 · 七声秘密》完全版 —— 五幕推理·解谜游戏：手稿里的凶案、听鹊轩的坠楼、一九八四年的旧账、十三年后的后日谈，以及全案时间轴。">
 <title>喜鹊谜案 · 七声秘密 —— 完全版</title>
 <link rel="icon" href="game.ico">
 <link rel="stylesheet" href="assets/css/style.css">
@@ -36,6 +36,7 @@
         <button class="chip" data-act="ach" title="成就">成就</button>
         <button class="chip" data-act="ends" title="结局图鉴">结局</button>
         <button class="chip" data-act="omens" title="夜巡手记 (H)">夜巡<span class="badge" id="badgeOmens">0</span></button>
+        <button class="chip" data-act="casewall" title="全案红线 (Y)">案卷</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="settings" title="设置">⚙</button>
@@ -65,6 +66,10 @@
   <div class="chat-panel paper" id="chatBody"></div>
 </div>
 
+<div class="casewall" id="casewall" role="dialog" aria-modal="true" aria-label="全案红线">
+  <div class="cw-panel paper" id="cwBody"></div>
+</div>
+
 <div class="whisper" id="whisper" aria-live="polite"></div>
 <div class="scare" id="scare" aria-hidden="true"></div>
 <div class="omen-fx" id="omenFx" aria-hidden="true"></div>
@@ -89,6 +94,7 @@
 <script src="assets/js/data/dialogues.js"></script>
 <script src="assets/js/data/companions.js"></script>
 <script src="assets/js/data/omens.js"></script>
+<script src="assets/js/data/timeline.js"></script>
 <script src="assets/js/puzzles.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/main.js"></script>

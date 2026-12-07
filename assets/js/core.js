@@ -102,12 +102,12 @@ window.MG = (function () {
 
   /* ---------------- 全局元数据（跨周目） ---------------- */
   let meta = Object.assign({
-    ach: {}, ends: {}, choices: {}, scenes: {}, omens: {}, runs: 0,
+    ach: {}, ends: {}, choices: {}, scenes: {}, omens: {}, casewall: {}, runs: 0,
     firstAt: now(), fastest: null, totalMs: 0
   }, read(K.META, {}) || {});
   meta.ach = meta.ach || {}; meta.ends = meta.ends || {};
   meta.choices = meta.choices || {}; meta.scenes = meta.scenes || {};
-  meta.omens = meta.omens || {};
+  meta.omens = meta.omens || {}; meta.casewall = meta.casewall || {};
   N.meta = meta;
   function saveMeta() { store(K.META, meta); }
   N.saveMeta = saveMeta;
@@ -257,7 +257,7 @@ window.MG = (function () {
         if (k && k.indexOf('mq3_') === 0) localStorage.removeItem(k);
       }
     } catch (e) { }
-    meta = { ach: {}, ends: {}, choices: {}, scenes: {}, omens: {}, runs: 0, firstAt: now(), fastest: null, totalMs: 0 };
+    meta = { ach: {}, ends: {}, choices: {}, scenes: {}, omens: {}, casewall: {}, runs: 0, firstAt: now(), fastest: null, totalMs: 0 };
     N.meta = meta;
     settings = Object.assign({}, DEFAULT_SET);
     S = newState();
@@ -585,6 +585,31 @@ window.MG = (function () {
   };
   N.partnerBond = function () { return S.partnerBond || 0; };
   N.partnerHelps = function () { return S.partnerHelps || 0; };
+
+  /* ---------------- 全案时间轴（红线） ---------------- */
+  N.caseWallUnlocked = function () {
+    return !!S.flags.reader || !!(meta.ends && (meta.ends.e15 || meta.ends.e16));
+  };
+  N.caseWallProgress = function () {
+    if (typeof TIMELINE === 'undefined') return { done: 0, total: 0 };
+    const done = TIMELINE.filter(function (e) { return !!meta.casewall[e.id]; }).length;
+    return { done: done, total: TIMELINE.length };
+  };
+  N.caseWallPlace = function (id, year) {
+    if (typeof TIMELINE === 'undefined') return false;
+    const ev = TIMELINE.filter(function (e) { return e.id === id; })[0];
+    if (!ev) return false;
+    if (!N.needOk(ev.need || {})) return false;
+    if (String(ev.y) !== String(year)) return false;
+    meta.casewall[id] = ev.y;
+    saveMeta();
+    if (N.caseWallProgress().done >= TIMELINE.length) N.unlockAch('redline');
+    return true;
+  };
+  N.caseWallDone = function () {
+    const p = N.caseWallProgress();
+    return p.total > 0 && p.done >= p.total;
+  };
 
   /* ---------------- 低语 / 惊吓 ---------------- */
   let whisperTimer = null;

@@ -13,7 +13,8 @@ const files = [
   'assets/js/data/endings.js',
   'assets/js/data/dialogues.js',
   'assets/js/data/companions.js',
-  'assets/js/data/omens.js'
+  'assets/js/data/omens.js',
+  'assets/js/data/timeline.js'
 ];
 const ctx = { console, TextEncoder, TextDecoder };
 vm.createContext(ctx);
@@ -23,9 +24,9 @@ for (const f of files) {
   catch (e) { console.error('语法/执行失败：' + f + '\n' + e.stack); process.exit(1); }
 }
 const DATA = vm.runInContext(
-  '({CLUES, ITEMS, DEDUCE, CHAPTERS, ACTS, SCENES, MAPS, ENDINGS, ACHS, SUSPECTS, EVIDENCE, resolveEnding, DIALOGUES, GALLERY, COMPANIONS, MESSAGES, OMENS})',
+  '({CLUES, ITEMS, DEDUCE, CHAPTERS, ACTS, SCENES, MAPS, ENDINGS, ACHS, SUSPECTS, EVIDENCE, resolveEnding, DIALOGUES, GALLERY, COMPANIONS, MESSAGES, OMENS, TIMELINE, TIMELINE_YEARS})',
   ctx);
-const { CLUES, ITEMS, DEDUCE, CHAPTERS, ACTS, SCENES, MAPS, ENDINGS, ACHS, SUSPECTS, EVIDENCE, resolveEnding, DIALOGUES, GALLERY, COMPANIONS, MESSAGES, OMENS } = DATA;
+const { CLUES, ITEMS, DEDUCE, CHAPTERS, ACTS, SCENES, MAPS, ENDINGS, ACHS, SUSPECTS, EVIDENCE, resolveEnding, DIALOGUES, GALLERY, COMPANIONS, MESSAGES, OMENS, TIMELINE, TIMELINE_YEARS } = DATA;
 
 let errors = 0, warns = 0;
 const err = m => { errors++; console.error('  ✗ ' + m); };
@@ -274,6 +275,24 @@ OMENS.forEach(o => {
 });
 if (!ACHS.omen1 || !ACHS.omen7) err('夜巡成就未注册');
 console.log(`  ${OMENS.length} 种征兆 · ${OMENS.length} 项手记`);
+
+/* ---------- 全案红线 ---------- */
+console.log('\n【全案红线】');
+const tlIds = new Set();
+const tlYears = new Set(TIMELINE_YEARS.map(y => y.y));
+TIMELINE.forEach(e => {
+  if (!e.id || tlIds.has(e.id)) err(`时间轴 id 缺失或重复：${e.id}`);
+  else tlIds.add(e.id);
+  if (!tlYears.has(e.y)) err(`时间轴 ${e.id} 的年份不在列里：${e.y}`);
+  if (!e.t || !e.d) err(`时间轴 ${e.id} 缺少文本`);
+  if (e.need && e.need.clue && !clueIds.has(e.need.clue)) err(`时间轴 ${e.id} 需要不存在的线索`);
+});
+TIMELINE.forEach(e => {
+  (e.links || []).forEach(id => { if (!tlIds.has(id)) err(`时间轴 ${e.id} 连到不存在的卡片 ${id}`); });
+});
+if (TIMELINE.length !== 13) err(`时间轴应有 13 张卡片，实际 ${TIMELINE.length}`);
+if (!ACHS.redline) err('红线成就未注册');
+console.log(`  ${TIMELINE.length} 张事件卡 · ${TIMELINE_YEARS.length} 个年份`);
 
 /* ---------- 画册 ---------- */
 console.log('\n【画册】');

@@ -1,6 +1,6 @@
 ﻿============================================================
   喜鹊谜案 · 七声秘密 —— 安装指导
-  完全版 3.8（绿色免安装）
+  完全版 3.9（绿色免安装）
 ============================================================
 
 一、这是什么"安装"
@@ -25,17 +25,18 @@
   创建桌面快捷方式.bat     一键生成桌面快捷方式
   index.html               页面入口
   assets/css/style.css     样式（手稿红 / 现实冷蓝 / 1984泛黄 / 魇绿）
-  assets/js/core.js        状态、存档、成就、音效、天气粒子、夜巡
+  assets/js/core.js        状态、存档、成就、音效、天气粒子、夜巡、全案时间轴
   assets/js/puzzles.js     七种谜题引擎
-  assets/js/ui.js          界面渲染、对话、通讯器、画册、搭档、动态演出
+  assets/js/ui.js          界面渲染、对话、通讯器、画册、搭档、全案红线、动态演出
   assets/js/main.js        启动与键盘
   assets/js/data/clues.js       线索 / 证物 / 推演 / 人物
   assets/js/data/chapters.js    41 节剧情（含后日谈、书中书与第七个读者）
   assets/js/data/scenes.js      七张地图与 45 个场景
-  assets/js/data/endings.js     十六种结局、四十九项成就、二十幅画册目录
+  assets/js/data/endings.js     十六种结局、五十项成就、二十幅画册目录
   assets/js/data/dialogues.js   十八位人物、五十八个话题
   assets/js/data/companions.js  九位搭档、二十八条随时留言
   assets/js/data/omens.js       七种夜巡征兆
+  assets/js/data/timeline.js    全案红线：十三张事件卡
   assets/img/              38 幅程序化油画（20 插画 + 18 肖像；宽屏两侧会裁切展示）
   docs/                    攻略、设定集、更新日志、项目说明
   tools/validate.js        数据校验（开发用，需 Node.js）
