@@ -576,8 +576,8 @@ const UI = (function () {
     document.getElementById('main').innerHTML =
       '<div class="paper map-view">' +
       (MG.settings.art && map.art
-        ? '<div class="map-art"><img src="' + esc(map.art) + '" alt=""></div>'
-        : '') +
+        ? '<div class="map-art"><img src="' + esc(map.art) + '" alt="" onerror="this.parentNode.classList.add(\'noimg\')"></div>'
+        : '<div class="map-art off"><span>插画已关闭</span><button class="btn tiny ghost" id="mapArtOn">打开插画</button></div>') +
       '<div class="kicker">' + esc(map.layer) + ' —— <button class="backlink" id="mapBack">回到正文章</button></div>' +
       '<h2>' + esc(map.title) + '</h2>' +
       '<p style="font-size:14px;line-height:2;color:var(--ink-soft);max-width:640px">' + esc(map.intro) + '</p>' +
@@ -590,6 +590,13 @@ const UI = (function () {
       '</div>';
 
     document.getElementById('mapBack').onclick = function () { MG.go('chapter'); };
+    const mao = document.getElementById('mapArtOn');
+    if (mao) mao.onclick = function () {
+      MG.setSetting('art', true);
+      updateSideArt();
+      renderMap(kind);
+      MG.toast('已打开油画插画。');
+    };
     MG.$$('.maptab').forEach(function (b) {
       b.onclick = function () {
         if (b.classList.contains('locked')) { MG.toast('这张地图还没打开。'); return; }
@@ -1535,11 +1542,14 @@ const UI = (function () {
     const cards = Object.keys(MAPS).map(function (k) {
       const m = MAPS[k], unlocked = MG.flag(m.flag), total = Object.keys(SCENES[k] || {}).length, got = MG.sceneProgress(k);
       return '<button class="map-card ' + (unlocked ? '' : 'locked') + '" data-map="' + k + '">' +
-        '<b>' + esc(m.title) + '</b><span class="ed">' + esc(m.layer) + '</span>' +
+        '<div class="map-thumb"><img src="' + esc(m.art) + '" alt="" loading="lazy">' +
+        '<span class="mt-layer">' + esc(m.layer) + '</span>' +
+        (unlocked ? '' : '<span class="mt-lock">尚未解锁</span>') + '</div>' +
+        '<div class="map-card-body"><b>' + esc(m.title) + '</b><span class="ed">' + esc(m.layer) + '</span>' +
         '<p>' + esc(m.intro) + '</p>' +
         '<div class="prog"><div class="bar" style="flex:1"><i style="width:' + (total ? Math.round(got / total * 100) : 0) + '%"></i></div><span>' + got + '/' + total + '</span></div>' +
         (unlocked ? '' : '<p style="color:var(--bad)">尚未解锁</p>') +
-        '</button>';
+        '</div></button>';
     }).join('');
     openDrawer(head('地 图', '七张地图，四桩案子') + cards);
     MG.$$('.map-card').forEach(function (b) {
