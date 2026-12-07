@@ -534,6 +534,56 @@ const UI = (function () {
     return false;
   }
 
+  /* 由场景坐标生成建筑平面图：墙、门洞、家具、图签、指北针、比例尺 */
+  function floorPlanSvg(kind, map, scenes, ids) {
+    const W = 1000, H = 600;
+    const rs = ids.map(function (id) {
+      const s = scenes[id];
+      return { id: id, x: s.x * 10, y: s.y * 6, w: s.w * 10, h: s.h * 6, name: s.name, person: s.person };
+    });
+    const minX = Math.min.apply(null, rs.map(function (r) { return r.x; }));
+    const maxX = Math.max.apply(null, rs.map(function (r) { return r.x + r.w; }));
+    const minY = Math.min.apply(null, rs.map(function (r) { return r.y; }));
+    const maxY = Math.max.apply(null, rs.map(function (r) { return r.y + r.h; }));
+    const bx = Math.max(24, minX - 22), by = Math.max(24, minY - 22);
+    const bw = Math.min(W - 48, maxX - minX + 44), bh = Math.min(H - 120, maxY - minY + 44);
+
+    let fills = '', walls = '', doors = '', furn = '';
+    rs.forEach(function (r) {
+      fills += '<rect class="fp-room' + (r.person ? ' person' : '') + '" x="' + r.x + '" y="' + r.y +
+        '" width="' + r.w + '" height="' + r.h + '"/>';
+      walls += '<rect class="fp-room-line" x="' + r.x + '" y="' + r.y + '" width="' + r.w + '" height="' + r.h + '"/>' +
+        '<rect class="fp-room-line2" x="' + (r.x + 3) + '" y="' + (r.y + 3) + '" width="' + Math.max(1, r.w - 6) +
+        '" height="' + Math.max(1, r.h - 6) + '"/>';
+      const dw = Math.min(26, r.w * .18), dx = r.x + r.w / 2 - dw / 2, dy = r.y + r.h;
+      doors += '<line class="fp-door-gap" x1="' + dx + '" y1="' + dy + '" x2="' + (dx + dw) + '" y2="' + dy + '"/>' +
+        '<path class="fp-door-arc" d="M' + dx + ' ' + dy + ' a ' + dw + ' ' + dw + ' 0 0 1 ' + dw + ' ' + (-dw) + '"/>';
+      if (r.w > 70 && r.h > 40) {
+        furn += '<rect class="fp-furn" x="' + (r.x + 8) + '" y="' + (r.y + r.h - 15) + '" width="' +
+          Math.min(46, r.w * .3) + '" height="7" rx="1"/>' +
+          '<circle class="fp-furn-dot" cx="' + (r.x + r.w - 13) + '" cy="' + (r.y + 13) + '" r="2.2"/>';
+      }
+    });
+
+    return '<svg class="fp-svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">' +
+      '<defs><pattern id="fpGrid" width="20" height="20" patternUnits="userSpaceOnUse">' +
+      '<path d="M20 0H0V20" fill="none" stroke="rgba(190,158,96,.12)" stroke-width=".6"/></pattern></defs>' +
+      '<rect width="' + W + '" height="' + H + '" fill="url(#fpGrid)"/>' +
+      '<rect class="fp-outline" x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '"/>' +
+      '<rect class="fp-outline2" x="' + (bx + 5) + '" y="' + (by + 5) + '" width="' + (bw - 10) + '" height="' + (bh - 10) + '"/>' +
+      '<g class="fp-fills">' + fills + '</g><g class="fp-walls">' + walls + '</g>' +
+      '<g class="fp-doors">' + doors + '</g><g class="fp-furniture">' + furn + '</g>' +
+      '<g class="fp-north" transform="translate(942,48)"><circle r="20"/><path d="M0 -14 L7 9 L0 5 L-7 9 Z"/>' +
+      '<text y="-28" text-anchor="middle">N</text></g>' +
+      '<g class="fp-scale" transform="translate(42,' + (H - 38) + ')"><line x1="0" y1="0" x2="120" y2="0"/>' +
+      '<line x1="0" y1="-4" x2="0" y2="4"/><line x1="60" y1="-4" x2="60" y2="4"/><line x1="120" y1="-4" x2="120" y2="4"/>' +
+      '<text x="0" y="15">0</text><text x="55" y="15">5</text><text x="112" y="15">10m</text></g>' +
+      '<g class="fp-title"><rect x="' + (W - 270) + '" y="' + (H - 82) + '" width="236" height="58"/>' +
+      '<text class="t1" x="' + (W - 256) + '" y="' + (H - 58) + '">' + esc(map.name) + ' · 平面图</text>' +
+      '<text class="t2" x="' + (W - 256) + '" y="' + (H - 40) + '">PLAN 1:100 · 青梧镇 · 二〇二六</text></g>' +
+      '</svg>';
+  }
+
   function renderMap(kind) {
     kind = kind || MG.state.map || 'book';
     MG.state.map = kind;
@@ -548,6 +598,7 @@ const UI = (function () {
     MG.setTheme(map.theme);
     const scenes = SCENES[kind];
     const ids = Object.keys(scenes);
+    const floor = MG.settings.floorplan !== false;
     const done = ids.filter(function (id) { return MG.sceneDone(kind, id); }).length;
     const rooms = ids.map(function (id, idx) {
       const sc = scenes[id];
@@ -575,14 +626,16 @@ const UI = (function () {
 
     document.getElementById('main').innerHTML =
       '<div class="paper map-view">' +
-      (MG.settings.art && map.art
+      (!floor && MG.settings.art && map.art
         ? '<div class="map-art"><img src="' + esc(map.art) + '" alt="" onerror="this.parentNode.classList.add(\'noimg\')"></div>'
-        : '<div class="map-art off"><span>插画已关闭</span><button class="btn tiny ghost" id="mapArtOn">打开插画</button></div>') +
-      '<div class="kicker">' + esc(map.layer) + ' —— <button class="backlink" id="mapBack">回到正文章</button></div>' +
+        : (!floor ? '<div class="map-art off"><span>插画已关闭</span><button class="btn tiny ghost" id="mapArtOn">打开插画</button></div>' : '')) +
+      '<div class="kicker">' + esc(map.layer) + ' —— <button class="backlink" id="mapBack">回到正文章</button>' +
+      '<button class="map-mode" id="mapMode">' + (floor ? '油 画 视 图' : '平 面 图') + '</button></div>' +
       '<h2>' + esc(map.title) + '</h2>' +
       '<p style="font-size:14px;line-height:2;color:var(--ink-soft);max-width:640px">' + esc(map.intro) + '</p>' +
       '<div class="maptabs">' + tabs + '</div>' +
-      '<div class="mapwrap"><div class="map">' + rooms + '</div></div>' +
+      '<div class="mapwrap"><div class="map ' + (floor ? 'floorplan' : '') + '">' +
+      (floor ? floorPlanSvg(kind, map, scenes, ids) : '') + rooms + '</div></div>' +
       '<div class="map-legend"><span><i>已勘查</i> = 到过这里</span><span><i>⚿</i> = 需要钥匙或读得更远</span><span><i>·</i> 红点 = 有人可以盘问</span></div>' +
       '<div class="map-progress"><span>勘查进度 ' + done + ' / ' + ids.length + '</span><div class="bar"><i style="width:' + (ids.length ? Math.round(done / ids.length * 100) : 0) + '%"></i></div></div>' +
       (MG.hasClue('lastchap') ? '<div class="actions" style="margin-top:22px"><button class="btn gold" id="btnAccuseMap">写 下 结 论</button>' +
@@ -590,6 +643,12 @@ const UI = (function () {
       '</div>';
 
     document.getElementById('mapBack').onclick = function () { MG.go('chapter'); };
+    const mm = document.getElementById('mapMode');
+    if (mm) mm.onclick = function () {
+      MG.setSetting('floorplan', !floor);
+      renderMap(kind);
+      MG.toast(floor ? '已切换到油画视图。' : '已切换到平面图。');
+    };
     const mao = document.getElementById('mapArtOn');
     if (mao) mao.onclick = function () {
       MG.setSetting('art', true);
@@ -1895,6 +1954,7 @@ const UI = (function () {
       '<div class="setrow"><div><div class="st">环境音</div><div class="ss">雨声、低鸣与偶尔的喜鹊。全部由浏览器实时合成。</div></div><div class="sc">' + sw('ambience', s.ambience) + '</div></div>' +
       '<div class="setrow"><div><div class="st">页边批注</div><div class="ss">显示岳鸣山写在稿纸边上的字。</div></div><div class="sc">' + sw('annotations', s.annotations) + '</div></div>' +
       '<div class="setrow"><div><div class="st">油画插画</div><div class="ss">章节/地图横幅，以及宽屏两侧的挂画。</div></div><div class="sc">' + sw('art', s.art) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">地图平面图</div><div class="ss">默认显示建筑平面图；关闭后地图改用油画横幅。</div></div><div class="sc">' + sw('floorplan', s.floorplan !== false) + '</div></div>' +
       '<div class="setrow"><div><div class="st">恐怖特效</div><div class="ss">低语、闪帧与心跳。心脏不适者建议关闭。</div></div><div class="sc">' + sw('horrorFx', s.horrorFx) + '</div></div>' +
       '<div class="setrow"><div><div class="st">动态演出</div><div class="ss">天气、缓慢推镜、视差与烛光。关闭后画面静止。</div></div><div class="sc">' + sw('dynamic', s.dynamic) + '</div></div>' +
       '<div class="setrow"><div><div class="st">夜巡事件</div><div class="ss">读书时随机出现的七种征兆。集齐可解锁「七声入耳」。</div></div><div class="sc">' + sw('omens', s.omens) + '</div></div>' +
@@ -1902,7 +1962,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.9 · 41 节 · 45 场景 · 94 条线索 · 50 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.9.1 · 41 节 · 45 场景 · 94 条线索 · 50 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -1914,6 +1974,7 @@ const UI = (function () {
         if (k === 'ambience') { MG.AUD.setTheme(document.body.dataset.theme); if (MG.settings.ambience) MG.AUD.unlock(); }
         if (k === 'reduceMotion') { MG.applySettings(); if (MG.settings.reduceMotion) MG.stopHaunt(); else MG.scheduleHaunt(); }
         if (k === 'art') { updateSideArt(); }
+        if (k === 'floorplan' && MG.state.screen === 'map') { renderMap(MG.state.map); }
         if (k === 'dynamic') { MG.applySettings(); updateAtmosphere(); }
         if (k === 'omens') { if (MG.settings.omens) MG.scheduleHaunt(); else MG.stopHaunt(); }
       };
@@ -1988,7 +2049,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.9') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.9.1') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +

@@ -85,6 +85,7 @@ window.MG = (function () {
     annotations: true,
     reduceMotion: false,
     art: true,
+    floorplan: true,
     horrorFx: true,
     dynamic: true,
     omens: true
