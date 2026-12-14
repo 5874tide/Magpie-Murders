@@ -2390,6 +2390,139 @@ const UI = (function () {
     }
   }
 
+  /* ---------------- 法证室 ---------------- */
+  let labGame = null, labType = null, labSel = null;
+
+  const LABS = [
+    { id: 'fingerprint', t: '指纹比对', d: '四枚候选指纹，只有一枚与现场相符。', icon: '◉' },
+    { id: 'ink', t: '墨迹展开', d: '调整溶剂，让三种墨迹走到正确的位置。', icon: '≋' },
+    { id: 'fiber', t: '纸张纤维', d: '移动放大镜，在纸纤维里找到水印。', icon: '⌕' }
+  ];
+
+  function openLab() {
+    labType = null;
+    labSel = null;
+    renderLab();
+    document.getElementById('lab').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+
+  function closeLab() {
+    if (labGame && labGame.destroy) labGame.destroy();
+    labGame = null; labType = null; labSel = null;
+    document.getElementById('lab').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function labBackToList() { labType = null; labSel = null; renderLab(); }
+  function bindLabBack() {
+    const b = document.getElementById('labBackList');
+    if (b) b.onclick = labBackToList;
+  }
+
+  function renderLab() {
+    if (labGame && labGame.destroy) { labGame.destroy(); labGame = null; }
+    const host = document.getElementById('labBody');
+    if (!labType) {
+      host.innerHTML = '<div class="lab-head"><div><div class="cw-kicker">法 证 室</div><h2>让 物 证 说 话</h2>' +
+        '<p>指纹、墨迹、纸张。三件东西不会说谎，但会被人摆错位置。</p></div>' +
+        '<button class="close-x" id="labClose">✕</button></div><div class="lab-list">' +
+        LABS.map(function (l) {
+          const done = MG.labDone(l.id);
+          return '<button class="lab-card ' + (done ? 'done' : '') + '" data-lab="' + l.id + '">' +
+            '<span class="lab-ico">' + l.icon + '</span><b>' + l.t + '</b><p>' + l.d + '</p>' +
+            '<em>' + (done ? '已完成' : '进入检验') + '</em></button>';
+        }).join('') + '</div>';
+      document.getElementById('labClose').onclick = closeLab;
+      bindLabBack();
+      MG.$$('[data-lab]').forEach(function (b) {
+        b.onclick = function () { labType = b.dataset.lab; labSel = null; renderLab(); };
+      });
+      return;
+    }
+
+    const lab = LABS.filter(function (l) { return l.id === labType; })[0];
+    if (labType === 'fingerprint') {
+      host.innerHTML = '<div class="lab-head"><div><div class="cw-kicker">法 证 · 指 纹</div><h2>指纹比对</h2>' +
+        '<p>现场指纹在左。选出同一枚指纹。纹路会随角度轻微变形。</p></div>' +
+        '<button class="btn tiny ghost" id="labBackList">返 回</button><button class="close-x" id="labClose">✕</button></div>' +
+        '<div class="fp-wrap"><div class="fp-latent"><span>现场</span><canvas id="fpTarget"></canvas></div>' +
+        '<div class="fp-grid">' + [0, 1, 2, 3].map(function (i) {
+          return '<button class="fp-cand ' + (labSel === i ? 'sel' : '') + '" data-fp="' + i + '"><canvas id="fpC' + i + '"></canvas><b>' + 'ABCD'[i] + '</b></button>';
+        }).join('') + '</div></div>' +
+        '<div class="lab-actions"><button class="btn gold" id="fpGo">比 对</button>' +
+        '<span id="fpMsg" class="lab-msg">选择一枚候选指纹。</span></div>';
+      document.getElementById('labClose').onclick = closeLab;
+      bindLabBack();
+      const target = document.getElementById('fpTarget');
+      const cvs = [0, 1, 2, 3].map(function (i) { return document.getElementById('fpC' + i); });
+      labGame = FORENSIC.fingerprint(target, cvs);
+      MG.$$('[data-fp]').forEach(function (b) {
+        b.onclick = function () {
+          labSel = +b.dataset.fp;
+          MG.$$('[data-fp]').forEach(function (x) { x.classList.toggle('sel', x === b); });
+        };
+      });
+      const go = document.getElementById('fpGo');
+      if (go) go.onclick = function () {
+        if (labSel === null) { MG.toast('先选一枚候选。'); return; }
+        const r = labGame.compare(labSel);
+        if (r.ok) { MG.labWin('fingerprint'); MG.AUD.sfx('ok'); renderLabResult('指纹比对', r.score); }
+        else {
+          const msg = document.getElementById('fpMsg');
+          if (msg) msg.textContent = '相似度 ' + r.score + '，不是这一枚。';
+          MG.AUD.sfx('bad');
+        }
+      };
+      return;
+    }
+
+    if (labType === 'ink') {
+      host.innerHTML = '<div class="lab-head"><div><div class="cw-kicker">法 证 · 墨 迹</div><h2>墨迹展开</h2>' +
+        '<p>三色墨点会随溶剂展开。把溶剂调到合适的位置，让色带与参考一致。</p></div>' +
+        '<button class="btn tiny ghost" id="labBackList">返 回</button><button class="close-x" id="labClose">✕</button></div>' +
+        '<div class="ink-wrap"><canvas id="inkCv"></canvas></div>' +
+        '<div class="ink-controls"><input id="inkRange" type="range" min="0" max="100" value="50">' +
+        '<button class="btn gold" id="inkGo">展 开</button><span id="inkMsg" class="lab-msg">参考带在上方。</span></div>';
+      document.getElementById('labClose').onclick = closeLab;
+      bindLabBack();
+      labGame = FORENSIC.ink(document.getElementById('inkCv'), document.getElementById('inkRange'), function (ok, score) {
+        if (ok) { MG.labWin('ink'); MG.AUD.sfx('ok'); renderLabResult('墨迹展开', score); }
+        else { const m = document.getElementById('inkMsg'); if (m) m.textContent = '色带偏了（' + score + ' 分），再调。'; MG.AUD.sfx('bad'); }
+      });
+      document.getElementById('inkGo').onclick = function () { if (labGame) labGame.run(); };
+      return;
+    }
+
+    if (labType === 'fiber') {
+      host.innerHTML = '<div class="lab-head"><div><div class="cw-kicker">法 证 · 纸 张</div><h2>纸张纤维</h2>' +
+        '<p>移动放大镜，找到纸里的水印暗记，然后点击。</p></div>' +
+        '<button class="btn tiny ghost" id="labBackList">返 回</button><button class="close-x" id="labClose">✕</button></div>' +
+        '<div class="fiber-wrap"><canvas id="fiberCv"></canvas></div>' +
+        '<div class="lab-actions"><span id="fiberMsg" class="lab-msg">水印藏在纤维下面。</span></div>';
+      document.getElementById('labClose').onclick = closeLab;
+      bindLabBack();
+      labGame = FORENSIC.fiber(document.getElementById('fiberCv'), function (ok, score) {
+        if (ok) { MG.labWin('fiber'); MG.AUD.sfx('ok'); renderLabResult('纸张纤维', score); }
+        else { const m = document.getElementById('fiberMsg'); if (m) m.textContent = '这里只有纤维。再找。'; MG.AUD.sfx('bad'); }
+      });
+      return;
+    }
+  }
+
+  function renderLabResult(title, score) {
+    const host = document.getElementById('labBody');
+    const el = document.createElement('div');
+    el.className = 'lab-result';
+    el.innerHTML = '<div class="lab-result-card"><div class="cw-kicker">法 证 完 成</div>' +
+      '<h2>' + esc(title) + '</h2><p>物证已归档。它不会替你指认，但会让一句谎话变得更薄。</p>' +
+      '<div class="cf-rank">评分 · ' + score + '</div>' +
+      '<div class="actions"><button class="btn" id="labBack">回 法 证 室</button></div></div>';
+    host.appendChild(el);
+    document.getElementById('labBack').onclick = function () { el.remove(); labType = null; renderLab(); };
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -2447,7 +2580,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.13 · 41 节 · 45 场景 · 94 条线索 · 54 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.14 · 41 节 · 45 场景 · 94 条线索 · 56 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -2533,7 +2666,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.13') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.14') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -2564,7 +2697,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -2618,6 +2751,7 @@ const UI = (function () {
         else if (a === 'archive') openArchive();
         else if (a === 'confront') openConfront();
         else if (a === 'casegen') openCaseGen();
+        else if (a === 'lab') openLab();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -2637,6 +2771,8 @@ const UI = (function () {
     if (cf) cf.onclick = function (e) { if (e.target === cf) closeConfront(); };
     const cg = document.getElementById('casegen');
     if (cg) cg.onclick = function (e) { if (e.target === cg) closeCaseGen(); };
+    const lab = document.getElementById('lab');
+    if (lab) lab.onclick = function (e) { if (e.target === lab) closeLab(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -2679,6 +2815,8 @@ const UI = (function () {
     closeConfront: closeConfront,
     openCaseGen: openCaseGen,
     closeCaseGen: closeCaseGen,
+    openLab: openLab,
+    closeLab: closeLab,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,
