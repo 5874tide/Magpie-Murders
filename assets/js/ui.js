@@ -3374,6 +3374,151 @@ const UI = (function () {
     renderReplay();
   }
 
+  /* ---------------- MOD SDK ---------------- */
+  let modTab = 'installed';
+
+  function openMods() {
+    if (typeof MODSDK === 'undefined') { MG.toast('MOD 模块未加载。'); return; }
+    modTab = 'installed';
+    renderMods();
+    document.getElementById('mods').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+  function closeMods() {
+    document.getElementById('mods').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function renderMods() {
+    const stats = MODSDK.stats();
+    const list = MODSDK.list();
+    const tabs = '<button class="mod-tab ' + (modTab === 'installed' ? 'on' : '') + '" data-modtab="installed">已安装</button>' +
+      '<button class="mod-tab ' + (modTab === 'import' ? 'on' : '') + '" data-modtab="import">导入</button>' +
+      '<button class="mod-tab ' + (modTab === 'create' ? 'on' : '') + '" data-modtab="create">工坊导出</button>' +
+      '<button class="mod-tab ' + (modTab === 'docs' ? 'on' : '') + '" data-modtab="docs">SDK 文档</button>';
+    let body = '';
+    if (modTab === 'installed') {
+      body = '<div class="mod-body"><div class="mod-left"><div class="mod-label">已安装 · ' + stats.enabled + ' / ' + stats.total + ' 启用</div>' +
+        (list.length ? list.map(function (m) {
+          return '<div class="mod-card"><div class="mod-info"><b>' + esc(m.manifest.name) + '</b>' +
+            '<span>' + esc(m.manifest.id) + ' · v' + esc(m.manifest.version) + ' · ' + esc(m.manifest.author || '匿名') + '</span>' +
+            '<em>' + esc(m.manifest.description || '') + '</em>' +
+            '<small>校验和 ' + esc(m.checksum || '—') + ' · 依赖 ' + ((m.manifest.requires || []).length) + '</small></div>' +
+            '<div class="mod-btns"><button data-modtoggle="' + esc(m.manifest.id) + '">' + (m.enabled ? '停用' : '启用') + '</button>' +
+            '<button data-modremove="' + esc(m.manifest.id) + '">删除</button></div></div>';
+        }).join('') : '<div class="mod-empty">还没有安装 MOD。试试示例包，或从「工坊导出」生成一个。</div>') +
+        '<div class="mod-label">示例</div><div class="mod-examples">' +
+        (typeof MOD_EXAMPLES !== 'undefined' ? MOD_EXAMPLES : []).map(function (e, i) {
+          return '<button class="mod-ex" data-modex="' + i + '"><b>' + esc(e.manifest.name) + '</b><span>' + esc(e.manifest.description) + '</span></button>';
+        }).join('') + '</div></div>' +
+        '<aside class="mod-right"><div class="mod-label">统计</div><div class="mod-stats"><div><b>' + stats.clues + '</b><span>线索</span></div>' +
+        '<div><b>' + stats.cases + '</b><span>案件</span></div><div><b>' + stats.total + '</b><span>包</span></div></div>' +
+        '<div class="mod-note">MOD 只写入本地存储；不会修改游戏源文件。启用顺序按依赖拓扑排序。</div></aside></div>';
+    } else if (modTab === 'import') {
+      body = '<div class="mod-body"><div class="mod-left"><div class="mod-label">粘贴 MQMOD 码或 JSON</div>' +
+        '<textarea id="modCode" rows="10" placeholder="MQMOD.... 或 {&quot;manifest&quot;:...}"></textarea>' +
+        '<div class="actions"><button class="btn gold" id="modInstall">校 验 并 安 装</button>' +
+        '<label class="btn ghost" style="cursor:pointer">选择文件<input type="file" id="modFile" accept=".json,.txt" style="display:none"></label></div>' +
+        '<div class="ws-msg" id="modMsg"></div></div><aside class="mod-right">' +
+        '<div class="mod-label">格式</div><div class="mod-note">一个 MOD 包包含 manifest 与 content。先校验，再安装；失败会列出全部错误。</div></aside></div>';
+    } else if (modTab === 'create') {
+      const cases = window.WORKSHOP ? WORKSHOP.list() : [];
+      body = '<div class="mod-body"><div class="mod-left"><div class="mod-label">从工坊案件生成 MOD</div>' +
+        (cases.length ? '<select id="modCase">' + cases.map(function (c, i) {
+          return '<option value="' + i + '">' + esc(c.title) + '</option>';
+        }).join('') + '</select>' : '<div class="mod-empty">工坊还没有保存的案件。先去 `W` 工坊保存一桩。</div>') +
+        '<div class="mod-form"><label>id<input id="modId" value="workshop-case"></label>' +
+        '<label>名称<input id="modName" value="工坊案件"></label>' +
+        '<label>版本<input id="modVer" value="1.0.0"></label></div>' +
+        '<div class="actions"><button class="btn gold" id="modGen">生 成 MQMOD 码</button></div>' +
+        '<textarea id="modExport" rows="8" placeholder="生成的 MQMOD 码会出现在这里"></textarea></div>' +
+        '<aside class="mod-right"><div class="mod-label">说明</div><div class="mod-note">导出的是案件快照。接收方在「导入」页粘贴即可安装。</div></aside></div>';
+    } else {
+      body = '<div class="mod-docs"><h3>mq3-mod/1</h3><pre>' + esc([
+        '{',
+        '  "manifest": {',
+        '    "format": "mq3-mod/1",',
+        '    "id": "my-case",',
+        '    "name": "我的案件",',
+        '    "version": "1.0.0",',
+        '    "author": "你",',
+        '    "game": ">=4.4.0",',
+        '    "description": "一句话说明",',
+        '    "requires": []',
+        '  },',
+        '  "content": {',
+        '    "cases": [], "clues": [], "dialogues": [], "townNotes": []',
+        '  }',
+        '}'
+      ].join('\n')) + '</pre>' +
+        '<p>id 只能使用小写字母、数字、点、下划线、连字符。version 必须是 x.y.z。game 支持 &gt;=、&lt;=、&gt;、&lt;、=。</p>' +
+        '<p>案件使用工坊 schema；线索必须有 id/t/g/d；对话必须有 who 与 topics；街谈必须有 id/loc/t。</p>' +
+        '<p>打包码前缀 MQMOD.；安装前会做结构、重复 id、依赖与案件唯一解校验。</p></div>';
+    }
+    document.getElementById('modsBody').innerHTML =
+      '<div class="mod-head"><div><div class="cw-kicker">MOD SDK · mq3-mod/1</div><h2>扩 展 这 本 书</h2>' +
+      '<p>包格式、版本约束、依赖、校验与启停。</p></div>' +
+      '<div class="mod-tabs">' + tabs + '</div><button class="close-x" id="modClose">✕</button></div>' + body;
+
+    document.getElementById('modClose').onclick = closeMods;
+    MG.$$('[data-modtab]').forEach(function (b) { b.onclick = function () { modTab = b.dataset.modtab; renderMods(); }; });
+    MG.$$('[data-modtoggle]').forEach(function (b) {
+      b.onclick = function () { MODSDK.toggle(b.dataset.modtoggle); renderMods(); };
+    });
+    MG.$$('[data-modremove]').forEach(function (b) {
+      b.onclick = function () { MODSDK.remove(b.dataset.modremove); renderMods(); };
+    });
+    MG.$$('[data-modex]').forEach(function (b) {
+      b.onclick = function () {
+        const pkg = MODSDK.example(+b.dataset.modex);
+        const r = MODSDK.install(pkg);
+        if (r.ok) { MG.unlockAch('modder'); modTab = 'installed'; renderMods(); MG.toast('已安装示例 MOD。'); }
+        else MG.toast(r.errors[0]);
+      };
+    });
+    const inst = document.getElementById('modInstall');
+    if (inst) inst.onclick = function () {
+      const raw = document.getElementById('modCode').value.trim();
+      const msg = document.getElementById('modMsg');
+      let pkg = null;
+      if (raw.indexOf('MQMOD.') === 0) {
+        const u = MODSDK.unpack(raw);
+        if (!u.ok) { msg.className = 'ws-msg bad'; msg.textContent = u.errors.join(' / '); return; }
+        pkg = u.pkg;
+      } else {
+        try { pkg = JSON.parse(raw); } catch (e) { msg.className = 'ws-msg bad'; msg.textContent = 'JSON 解析失败。'; return; }
+      }
+      const r = MODSDK.install(pkg);
+      msg.className = 'ws-msg ' + (r.ok ? 'ok' : 'bad');
+      if (r.ok) { MG.unlockAch('modder'); msg.textContent = '安装成功 · 校验和 ' + r.checksum; modTab = 'installed'; renderMods(); }
+      else msg.textContent = r.errors.join(' / ');
+    };
+    const file = document.getElementById('modFile');
+    if (file) file.onchange = function () {
+      const f = file.files && file.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = function () { document.getElementById('modCode').value = String(rd.result || ''); };
+      rd.readAsText(f);
+    };
+    const gen = document.getElementById('modGen');
+    if (gen) gen.onclick = function () {
+      const cases = WORKSHOP.list();
+      const c = cases[+document.getElementById('modCase').value];
+      if (!c) { MG.toast('没有可导出的案件。'); return; }
+      const pkg = MODSDK.fromWorkshop(c, {
+        id: document.getElementById('modId').value.trim() || 'workshop-case',
+        name: document.getElementById('modName').value.trim() || c.title,
+        version: document.getElementById('modVer').value.trim() || '1.0.0'
+      });
+      const v = MODSDK.validate(pkg);
+      if (!v.ok) { MG.toast(v.errors[0]); return; }
+      document.getElementById('modExport').value = MODSDK.pack(pkg);
+      document.getElementById('modExport').select();
+    };
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -3432,7 +3577,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.3 · 41 节 · 45 场景 · 94 条线索 · 63 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.4 · 41 节 · 45 场景 · 94 条线索 · 64 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -3519,7 +3664,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.3') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.4') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -3550,7 +3695,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -3619,6 +3764,7 @@ const UI = (function () {
         else if (a === 'workshop') openWorkshop();
         else if (a === 'town') openTown();
         else if (a === 'replay') openReplay();
+        else if (a === 'mods') openMods();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -3655,6 +3801,8 @@ const UI = (function () {
     if (town) town.onclick = function (e) { if (e.target === town) closeTown(); };
     const replay = document.getElementById('replay');
     if (replay) replay.onclick = function (e) { if (e.target === replay) closeReplay(); };
+    const mods = document.getElementById('mods');
+    if (mods) mods.onclick = function (e) { if (e.target === mods) closeMods(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -3711,6 +3859,8 @@ const UI = (function () {
     closeTown: closeTown,
     openReplay: openReplay,
     closeReplay: closeReplay,
+    openMods: openMods,
+    closeMods: closeMods,
     openHelp: openHelp,
     closeHelp: closeHelp,
     openGallery: openGallery,

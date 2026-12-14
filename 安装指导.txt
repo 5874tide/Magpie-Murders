@@ -1,6 +1,6 @@
 ﻿============================================================
   喜鹊谜案 · 七声秘密 —— 安装指导
-  完全版 4.3（绿色免安装）
+  完全版 4.4（绿色免安装）
 ============================================================
 
 一、这是什么"安装"
@@ -51,6 +51,8 @@
   assets/js/data/replay.js          回放场景 / 镜头 / 字幕
   assets/js/engine/replay.js        回放时间轴
   assets/js/engine/replaystage.js   回放 Canvas 舞台
+  assets/js/engine/modsdk.js        MOD 包格式 / 校验 / 依赖 / 安装
+  assets/js/data/mods.js            MOD 示例包
   assets/js/data/director.js         导演旁白 / 删除场景
   assets/js/main.js        启动与键盘
   assets/js/data/clues.js       线索 / 证物 / 推演 / 人物

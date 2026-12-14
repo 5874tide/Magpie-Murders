@@ -40,6 +40,7 @@
       const help = document.getElementById('help');
       const town = document.getElementById('town');
       const replay = document.getElementById('replay');
+      const mods = document.getElementById('mods');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
@@ -55,8 +56,10 @@
       const helpOpen = help && help.classList.contains('open');
       const townOpen = town && town.classList.contains('open');
       const replayOpen = replay && replay.classList.contains('open');
+      const modsOpen = mods && mods.classList.contains('open');
       if (e.key === 'Escape') {
-        if (replayOpen) { UI.closeReplay(); }
+        if (modsOpen) { UI.closeMods(); }
+        else if (replayOpen) { UI.closeReplay(); }
         else if (townOpen) { UI.closeTown(); }
         else if (helpOpen) { UI.closeHelp(); }
         else if (wsOpen) { UI.closeWorkshop(); }
@@ -97,6 +100,7 @@
       else if (k === 'w') { e.preventDefault(); wsOpen ? UI.closeWorkshop() : UI.openWorkshop(); }
       else if (k === 'r') { e.preventDefault(); townOpen ? UI.closeTown() : UI.openTown(); }
       else if (k === 'x') { e.preventDefault(); replayOpen ? UI.closeReplay() : UI.openReplay(); }
+      else if (k === 'n') { e.preventDefault(); modsOpen ? UI.closeMods() : UI.openMods(); }
       else if (k === ' ' && !isOpen) { UI.finishType(); }
     });
 

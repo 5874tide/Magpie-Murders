@@ -47,6 +47,7 @@
         <button class="chip" data-act="workshop" title="案件工坊 (W)">工坊</button>
         <button class="chip" data-act="town" title="青梧镇街区 (R)">街区</button>
         <button class="chip" data-act="replay" title="回放剧场 (X)">回放</button>
+        <button class="chip" data-act="mods" title="MOD SDK (N)">MOD</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="help" title="快捷键与无障碍 (?)">?</button>
@@ -125,6 +126,10 @@
   <div class="replay-panel paper" id="replayBody"></div>
 </div>
 
+<div class="mods" id="mods" role="dialog" aria-modal="true" aria-label="MOD SDK">
+  <div class="mod-panel paper" id="modsBody"></div>
+</div>
+
 <div id="a11yLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 <div id="perfHud" class="perf-hud" aria-hidden="true"></div>
 
@@ -161,6 +166,7 @@
 <script src="assets/js/data/town_extra.js"></script>
 <script src="assets/js/data/en.js"></script>
 <script src="assets/js/data/replay.js"></script>
+<script src="assets/js/data/mods.js"></script>
 <script src="assets/js/engine/iso.js"></script>
 <script src="assets/js/engine/archive.js"></script>
 <script src="assets/js/engine/graph.js"></script>
@@ -181,6 +187,7 @@
 <script src="assets/js/engine/townmap.js"></script>
 <script src="assets/js/engine/replay.js"></script>
 <script src="assets/js/engine/replaystage.js"></script>
+<script src="assets/js/engine/modsdk.js"></script>
 <script src="assets/js/puzzles.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/main.js"></script>
