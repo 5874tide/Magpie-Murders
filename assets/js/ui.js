@@ -2120,6 +2120,168 @@ const UI = (function () {
       '<div class="ar-rel-list">' + list + '</div>';
   }
 
+  /* ---------------- 对质审问 ---------------- */
+  let cfSession = null, cfDef = null, cfStmt = null, cfEv = null, cfRewarded = false;
+
+  function openConfront(id) {
+    if (typeof INTERROGATIONS === 'undefined') { MG.toast('对质资料还没加载。'); return; }
+    const avail = INTERROGATIONS.filter(function (d) { return MG.needOk(d.need || {}); });
+    if (!avail.length) { MG.toast('还没有可以当面对质的人。'); return; }
+    if (id) {
+      const def = avail.filter(function (d) { return d.id === id; })[0];
+      if (!def) { MG.toast('这个人还不到对质的时候。'); return; }
+      startConfront(def);
+    } else {
+      cfSession = null; cfDef = null;
+      renderConfront();
+      document.getElementById('confront').classList.add('open');
+      document.body.style.overflow = 'hidden';
+      MG.AUD.sfx('page');
+    }
+  }
+
+  function closeConfront() {
+    document.getElementById('confront').classList.remove('open');
+    cfSession = null; cfDef = null; cfStmt = null; cfEv = null; cfRewarded = false;
+    document.body.style.overflow = '';
+  }
+
+  function startConfront(def) {
+    cfDef = def;
+    cfSession = INTERROGATION.create(def, { hasClue: MG.hasClue, hasItem: MG.hasItem });
+    cfStmt = def.statements[0] ? def.statements[0].id : null;
+    cfEv = null;
+    cfRewarded = false;
+    renderConfront();
+    document.getElementById('confront').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+
+  function evidenceLabel(id) {
+    if (CLUES[id]) return CLUES[id].t;
+    if (ITEMS[id]) return ITEMS[id].t;
+    return id;
+  }
+
+  function ownedEvidence(def) {
+    const rel = (def.contradictions || []).map(function (c) { return c.evidence; });
+    const clues = Object.keys(CLUES).filter(function (id) { return MG.hasClue(id); });
+    const items = Object.keys(ITEMS).filter(function (id) { return MG.hasItem(id); });
+    const all = clues.concat(items);
+    all.sort(function (a, b) {
+      const ra = rel.indexOf(a) >= 0 ? 0 : 1, rb = rel.indexOf(b) >= 0 ? 0 : 1;
+      if (ra !== rb) return ra - rb;
+      return evidenceLabel(a).localeCompare(evidenceLabel(b), 'zh');
+    });
+    return all;
+  }
+
+  function renderConfront() {
+    const host = document.getElementById('cfBody');
+    if (!cfSession) {
+      const avail = INTERROGATIONS.filter(function (d) { return MG.needOk(d.need || {}); });
+      const cards = avail.map(function (d) {
+        const done = MG.confrontDone(d.id);
+        return '<button class="cf-card ' + (done ? 'done' : '') + '" data-cfstart="' + d.id + '">' +
+          '<img src="' + esc(d.img) + '" alt="">' +
+          '<div class="cf-card-body"><div class="cf-card-top"><b>' + esc(d.name) + '</b>' +
+          '<span>' + (done ? '已开口' : '未对质') + '</span></div>' +
+          '<span class="cf-role">' + esc(d.role) + '</span>' +
+          '<p>' + esc(d.intro) + '</p></div></button>';
+      }).join('');
+      host.innerHTML = '<div class="cf-head"><div><div class="cw-kicker">对 质 室</div><h2>让 他 开 口</h2>' +
+        '<p>追问会提高压力，也会消耗他的镇定；出示错证据，他会重新把嘴闭上。沉默有时比追问更有用。</p></div>' +
+        '<button class="close-x" id="cfClose">✕</button></div>' +
+        '<div class="cf-list">' + (cards || '<div class="ar-empty">还没有可对质的人。</div>') + '</div>';
+      document.getElementById('cfClose').onclick = closeConfront;
+      MG.$$('[data-cfstart]').forEach(function (b) {
+        b.onclick = function () { startConfront(avail.filter(function (d) { return d.id === b.dataset.cfstart; })[0]); };
+      });
+      return;
+    }
+
+    const def = cfDef, st = cfSession.state, p = cfSession.progress();
+    const stmts = def.statements.filter(function (s) { return st.revealed.indexOf(s.id) >= 0; });
+    const asked = {};
+    st.asked.forEach(function (q) { asked[q] = 1; });
+    const qs = def.questions.map(function (q) {
+      return '<button class="cf-q" data-cfq="' + q.id + '" ' + (asked[q.id] ? 'disabled' : '') + '>' + esc(q.q) + '</button>';
+    }).join('');
+    const stmtHtml = stmts.map(function (s) {
+      const exposed = st.exposed.indexOf(s.id) >= 0;
+      return '<button class="cf-stmt ' + (cfStmt === s.id ? 'sel ' : '') + (exposed ? 'exposed' : '') + '" data-cfs="' + s.id + '">' +
+        '<span class="cf-mark">' + (exposed ? '✓' : '“') + '</span>' + esc(s.text) + '</button>';
+    }).join('');
+    const evs = ownedEvidence(def);
+    const evHtml = evs.map(function (id) {
+      return '<button class="cf-ev ' + (cfEv === id ? 'sel' : '') + '" data-cfe="' + esc(id) + '">' + esc(evidenceLabel(id)) + '</button>';
+    }).join('');
+    const logs = st.log.slice(-6).map(function (l) {
+      return '<div class="cf-log ' + esc(l.who) + '"><b>' + (l.who === 'you' ? '你' : l.who === 'system' ? '·' : esc(def.name)) + '</b>' + esc(l.text) + '</div>';
+    }).join('');
+
+    host.innerHTML = '<div class="cf-head"><img class="cf-portrait" src="' + esc(def.img) + '" alt="">' +
+      '<div class="cf-title"><div class="cw-kicker">对 质 · ' + esc(def.role) + '</div><h2>' + esc(def.name) + '</h2>' +
+      '<div class="cf-bars"><div class="cf-bar"><span>压力</span><i><b style="width:' + p.pressure + '%"></b></i><em>' + p.pressure + '</em></div>' +
+      '<div class="cf-bar composure"><span>镇定</span><i><b style="width:' + p.composure + '%"></b></i><em>' + p.composure + '</em></div></div></div>' +
+      '<div class="cf-score"><b>' + p.exposed + '</b><span>/ ' + p.total + ' 破绽</span></div>' +
+      '<button class="close-x" id="cfClose">✕</button></div>' +
+      '<div class="cf-body"><div class="cf-left"><div class="cf-label">已听到的话</div>' +
+      '<div class="cf-stmts">' + stmtHtml + '</div>' +
+      '<div class="cf-label">追问</div><div class="cf-questions">' + qs + '</div></div>' +
+      '<div class="cf-right"><div class="cf-label">手里的东西</div><div class="cf-evs">' + evHtml + '</div>' +
+      '<div class="cf-actions"><button class="btn tiny" id="cfPress">追 问</button>' +
+      '<button class="btn tiny gold" id="cfPresent">出 示</button>' +
+      '<button class="btn tiny ghost" id="cfSilence">沉 默</button></div>' +
+      '<div class="cf-label">记录</div><div class="cf-logbox">' + logs + '</div></div></div>' +
+      (p.over ? '<div class="cf-result ' + (p.won ? 'win' : 'lose') + '"><div class="cf-result-card">' +
+        '<div class="cw-kicker">' + (p.won ? '对 质 成 立' : '对 质 中 断') + '</div>' +
+        '<h2>' + (p.won ? '他 开 口 了' : '他 闭 上 了 嘴') + '</h2>' +
+        '<p>' + esc(p.won ? def.win : def.fail) + '</p>' +
+        (p.won ? '<div class="cf-rank">评价 · ' + p.rank + '</div>' : '') +
+        '<div class="actions"><button class="btn" id="cfRetry">再 来 一 次</button>' +
+        '<button class="btn ghost" id="cfExit">离 开</button></div></div></div>' : '');
+
+    document.getElementById('cfClose').onclick = closeConfront;
+    MG.$$('[data-cfs]').forEach(function (b) {
+      b.onclick = function () { cfStmt = b.dataset.cfs; renderConfront(); };
+    });
+    MG.$$('[data-cfe]').forEach(function (b) {
+      b.onclick = function () { cfEv = b.dataset.cfe; renderConfront(); };
+    });
+    MG.$$('[data-cfq]').forEach(function (b) {
+      b.onclick = function () { cfSession.ask(b.dataset.cfq); renderConfront(); };
+    });
+    const press = document.getElementById('cfPress');
+    if (press) press.onclick = function () {
+      if (!cfStmt) { MG.toast('先选一句他说过的话。'); return; }
+      const r = cfSession.press(cfStmt);
+      if (!r.ok) MG.toast(r.text);
+      renderConfront();
+    };
+    const present = document.getElementById('cfPresent');
+    if (present) present.onclick = function () {
+      if (!cfStmt) { MG.toast('先选一句陈述。'); return; }
+      if (!cfEv) { MG.toast('先在右边选一件东西。'); return; }
+      const r = cfSession.present(cfStmt, cfEv);
+      if (!r.ok) { MG.toast(r.text); MG.AUD.sfx('bad'); } else { MG.AUD.sfx('ok'); }
+      cfEv = null;
+      renderConfront();
+    };
+    const silence = document.getElementById('cfSilence');
+    if (silence) silence.onclick = function () { cfSession.silence(); renderConfront(); };
+    const retry = document.getElementById('cfRetry');
+    if (retry) retry.onclick = function () { startConfront(def); };
+    const exit = document.getElementById('cfExit');
+    if (exit) exit.onclick = closeConfront;
+
+    if (p.won && !cfRewarded) {
+      cfRewarded = true;
+      MG.confrontWin(def.id);
+    }
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -2177,7 +2339,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.11 · 41 节 · 45 场景 · 94 条线索 · 50 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.12 · 41 节 · 45 场景 · 94 条线索 · 52 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -2263,7 +2425,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.11') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.12') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -2294,7 +2456,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -2346,6 +2508,7 @@ const UI = (function () {
         else if (a === 'omens') openOmens();
         else if (a === 'casewall') openCaseWall();
         else if (a === 'archive') openArchive();
+        else if (a === 'confront') openConfront();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -2361,6 +2524,8 @@ const UI = (function () {
     if (cw) cw.onclick = function (e) { if (e.target === cw) closeCaseWall(); };
     const ar = document.getElementById('archive');
     if (ar) ar.onclick = function (e) { if (e.target === ar) closeArchive(); };
+    const cf = document.getElementById('confront');
+    if (cf) cf.onclick = function (e) { if (e.target === cf) closeConfront(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -2399,6 +2564,8 @@ const UI = (function () {
     closeCaseWall: closeCaseWall,
     openArchive: openArchive,
     closeArchive: closeArchive,
+    openConfront: openConfront,
+    closeConfront: closeConfront,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,

@@ -30,13 +30,16 @@
       const chat = document.getElementById('chat');
       const casewall = document.getElementById('casewall');
       const archive = document.getElementById('archive');
+      const confront = document.getElementById('confront');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
       const caseOpen = casewall && casewall.classList.contains('open');
       const arOpen = archive && archive.classList.contains('open');
+      const cfOpen = confront && confront.classList.contains('open');
       if (e.key === 'Escape') {
-        if (arOpen) { UI.closeArchive(); }
+        if (cfOpen) { UI.closeConfront(); }
+        else if (arOpen) { UI.closeArchive(); }
         else if (caseOpen) { UI.closeCaseWall(); }
         else if (chatOpen) { UI.closeChat(); }
         else if (talkOpen) { UI.closeTalk(); }
@@ -56,6 +59,7 @@
       else if (k === 'h') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openOmens(); }
       else if (k === 'y') { e.preventDefault(); caseOpen ? UI.closeCaseWall() : UI.openCaseWall(); }
       else if (k === 'k') { e.preventDefault(); arOpen ? UI.closeArchive() : UI.openArchive(); }
+      else if (k === 'j') { e.preventDefault(); cfOpen ? UI.closeConfront() : UI.openConfront(); }
       else if (k === ' ' && !isOpen) { UI.finishType(); }
     });
 

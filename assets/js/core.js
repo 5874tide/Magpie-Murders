@@ -104,12 +104,13 @@ window.MG = (function () {
 
   /* ---------------- 全局元数据（跨周目） ---------------- */
   let meta = Object.assign({
-    ach: {}, ends: {}, choices: {}, scenes: {}, omens: {}, casewall: {}, runs: 0,
+    ach: {}, ends: {}, choices: {}, scenes: {}, omens: {}, casewall: {}, confront: {}, runs: 0,
     firstAt: now(), fastest: null, totalMs: 0
   }, read(K.META, {}) || {});
   meta.ach = meta.ach || {}; meta.ends = meta.ends || {};
   meta.choices = meta.choices || {}; meta.scenes = meta.scenes || {};
   meta.omens = meta.omens || {}; meta.casewall = meta.casewall || {};
+  meta.confront = meta.confront || {};
   N.meta = meta;
   function saveMeta() { store(K.META, meta); }
   N.saveMeta = saveMeta;
@@ -259,7 +260,7 @@ window.MG = (function () {
         if (k && k.indexOf('mq3_') === 0) localStorage.removeItem(k);
       }
     } catch (e) { }
-    meta = { ach: {}, ends: {}, choices: {}, scenes: {}, omens: {}, casewall: {}, runs: 0, firstAt: now(), fastest: null, totalMs: 0 };
+    meta = { ach: {}, ends: {}, choices: {}, scenes: {}, omens: {}, casewall: {}, confront: {}, runs: 0, firstAt: now(), fastest: null, totalMs: 0 };
     N.meta = meta;
     settings = Object.assign({}, DEFAULT_SET);
     S = newState();
@@ -612,6 +613,18 @@ window.MG = (function () {
     const p = N.caseWallProgress();
     return p.total > 0 && p.done >= p.total;
   };
+
+  /* ---------------- 对质审问 ---------------- */
+  N.confrontWin = function (id) {
+    if (!id) return;
+    meta.confront[id] = true;
+    saveMeta();
+    N.unlockAch('confront');
+    if (typeof INTERROGATIONS !== 'undefined' && INTERROGATIONS.every(function (d) { return meta.confront[d.id]; })) {
+      N.unlockAch('confrontAll');
+    }
+  };
+  N.confrontDone = function (id) { return !!(meta.confront && meta.confront[id]); };
 
   /* ---------------- 低语 / 惊吓 ---------------- */
   let whisperTimer = null;

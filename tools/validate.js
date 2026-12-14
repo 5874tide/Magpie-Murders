@@ -14,7 +14,8 @@ const files = [
   'assets/js/data/dialogues.js',
   'assets/js/data/companions.js',
   'assets/js/data/omens.js',
-  'assets/js/data/timeline.js'
+  'assets/js/data/timeline.js',
+  'assets/js/data/interrogations.js'
 ];
 const ctx = { console, TextEncoder, TextDecoder };
 vm.createContext(ctx);
@@ -24,9 +25,9 @@ for (const f of files) {
   catch (e) { console.error('语法/执行失败：' + f + '\n' + e.stack); process.exit(1); }
 }
 const DATA = vm.runInContext(
-  '({CLUES, ITEMS, DEDUCE, CHAPTERS, ACTS, SCENES, MAPS, ENDINGS, ACHS, SUSPECTS, EVIDENCE, resolveEnding, DIALOGUES, GALLERY, COMPANIONS, MESSAGES, OMENS, TIMELINE, TIMELINE_YEARS})',
+  '({CLUES, ITEMS, DEDUCE, CHAPTERS, ACTS, SCENES, MAPS, ENDINGS, ACHS, SUSPECTS, EVIDENCE, resolveEnding, DIALOGUES, GALLERY, COMPANIONS, MESSAGES, OMENS, TIMELINE, TIMELINE_YEARS, INTERROGATIONS})',
   ctx);
-const { CLUES, ITEMS, DEDUCE, CHAPTERS, ACTS, SCENES, MAPS, ENDINGS, ACHS, SUSPECTS, EVIDENCE, resolveEnding, DIALOGUES, GALLERY, COMPANIONS, MESSAGES, OMENS, TIMELINE, TIMELINE_YEARS } = DATA;
+const { CLUES, ITEMS, DEDUCE, CHAPTERS, ACTS, SCENES, MAPS, ENDINGS, ACHS, SUSPECTS, EVIDENCE, resolveEnding, DIALOGUES, GALLERY, COMPANIONS, MESSAGES, OMENS, TIMELINE, TIMELINE_YEARS, INTERROGATIONS } = DATA;
 
 let errors = 0, warns = 0;
 const err = m => { errors++; console.error('  ✗ ' + m); };
@@ -353,6 +354,22 @@ Object.keys(SCENES).forEach(kind => {
     }
   });
 });
+
+/* ---------- 对质审问 ---------- */
+console.log('\n【对质审问】');
+const evidenceIds = new Set(Object.keys(CLUES).concat(Object.keys(ITEMS)));
+INTERROGATIONS.forEach(d => {
+  if (!d.id || !d.name || !d.statements || !d.contradictions) err(`对质 ${d.id} 结构不完整`);
+  const st = new Set((d.statements || []).map(s => s.id));
+  (d.questions || []).forEach(q => {
+    (q.reveals || []).forEach(id => { if (!st.has(id)) err(`对质 ${d.id} 问题 ${q.id} 揭示了不存在的陈述 ${id}`); });
+  });
+  (d.contradictions || []).forEach(c => {
+    if (!st.has(c.statement)) err(`对质 ${d.id} 矛盾指向不存在的陈述 ${c.statement}`);
+    if (!evidenceIds.has(c.evidence)) err(`对质 ${d.id} 使用了不存在的证据 ${c.evidence}`);
+  });
+});
+console.log(`  ${INTERROGATIONS.length} 场 · ${INTERROGATIONS.reduce((n, d) => n + d.contradictions.length, 0)} 处矛盾`);
 
 /* ---------- 结局/成就 ---------- */
 console.log('\n【结局与成就】');

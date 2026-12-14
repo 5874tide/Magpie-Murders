@@ -1412,6 +1412,8 @@ def main():
                              hair='short', hat='brim', face='shadow', rim=(235, 198, 150), seed=116)),
         ('p_zhoumu', dict(skin='#c8a884', cloth='#242a2c', bg1='#1e2628', bg2='#080a0a',
                           hair='short', glasses=True, face='shadow', rim=(210, 224, 220), seed=117)),
+        ('p_jiang', dict(skin='#c8a884', cloth='#2a2a2c', bg1='#24262a', bg2='#08090a',
+                         hair='short', glasses=True, face='shadow', rim=(220, 210, 190), seed=119)),
         ('p_chennian', dict(skin='#d0ae8c', cloth='#2a3034', bg1='#20282c', bg2='#080a0a',
                             hair='short', face='shadow', rim=(210, 220, 214), seed=118)),
     ]

@@ -1793,3 +1793,80 @@ body[data-theme="nightmare"] .fp-outline{stroke:#6f8a5c;}
   .ar-tabs{padding-top:0;}
   .ar-tab{padding:4px 7px;font-size:8.5px;}
 }
+
+/* ============================================================
+   3.12 · 对质审问
+   ============================================================ */
+.confront{position:fixed;inset:0;z-index:80;display:none;align-items:center;justify-content:center;background:rgba(3,3,3,.94);backdrop-filter:blur(10px);padding:16px;}
+.confront.open{display:flex;animation:fadeIn .22s both;}
+.cf-panel{width:min(1120px,97vw);height:min(90vh,900px);padding:0;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#15100b,#090706 70%,#070504);border:1px solid rgba(180,148,88,.3);box-shadow:0 40px 120px rgba(0,0,0,.85);}
+.cf-head{display:flex;gap:14px;align-items:center;padding:15px 20px;border-bottom:1px solid rgba(180,148,88,.18);flex:none;position:relative;}
+.cf-portrait{width:82px;height:82px;object-fit:cover;object-position:50% 24%;border:1px solid rgba(190,158,96,.4);filter:saturate(.8) contrast(1.05);flex:none;}
+.cf-title{flex:1;min-width:0;}
+.cf-title h2{margin:2px 0 6px;font-size:24px;letter-spacing:3px;color:#ebd9b8;}
+.cf-bars{display:flex;gap:14px;flex-wrap:wrap;}
+.cf-bar{display:flex;align-items:center;gap:6px;font-size:8.5px;letter-spacing:1px;color:var(--ink-dim);}
+.cf-bar i{display:block;width:110px;height:4px;background:rgba(255,255,255,.07);}
+.cf-bar i b{display:block;height:100%;background:linear-gradient(90deg,#7d1b14,#c85a3a);transition:width .35s;}
+.cf-bar.composure i b{background:linear-gradient(90deg,#355a4a,#7fb0a0);}
+.cf-bar em{font-style:normal;font-family:var(--latin);font-size:11px;color:#d8c29e;}
+.cf-score{text-align:right;flex:none;}
+.cf-score b{display:block;font-family:var(--latin);font-size:30px;line-height:1;color:var(--gold);}
+.cf-score span{font-size:8.5px;color:var(--ink-dim);}
+.cf-head .close-x{position:static;flex:none;margin-left:4px;}
+.cf-list{flex:1;overflow:auto;padding:16px 20px 24px;display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px;align-content:start;}
+.cf-card{display:flex;gap:12px;text-align:left;padding:10px;border:1px solid rgba(190,158,96,.18);background:rgba(255,255,255,.015);cursor:pointer;border-radius:4px;font-family:var(--serif);transition:all .16s;}
+.cf-card:hover{border-color:rgba(200,162,90,.55);background:rgba(160,120,50,.07);transform:translateY(-2px);}
+.cf-card img{width:86px;height:110px;object-fit:cover;object-position:50% 22%;filter:saturate(.75);flex:none;border:1px solid rgba(190,158,96,.2);}
+.cf-card-body{min-width:0;}
+.cf-card-top{display:flex;align-items:baseline;gap:8px;}
+.cf-card-top b{font-size:16px;letter-spacing:2px;color:#e2cfae;}
+.cf-card-top span{font-size:8px;color:var(--gold);margin-left:auto;letter-spacing:1px;}
+.cf-role{display:block;font-size:8.5px;color:var(--ink-dim);letter-spacing:1px;margin:3px 0 6px;}
+.cf-card p{font-size:10.5px;line-height:1.8;color:rgba(200,185,160,.55);}
+.cf-card.done{border-color:rgba(110,150,100,.3);}
+.cf-card.done .cf-card-top span{color:#8fc49a;}
+.cf-body{flex:1;min-height:0;display:flex;overflow:hidden;}
+.cf-left{flex:1.25;min-width:0;padding:13px 16px;overflow:auto;border-right:1px solid rgba(190,158,96,.14);}
+.cf-right{width:300px;flex:none;padding:13px 14px;overflow:auto;background:rgba(0,0,0,.15);}
+.cf-label{font-size:8.5px;letter-spacing:3px;color:var(--gold);margin:8px 0 7px;}
+.cf-stmts{display:flex;flex-direction:column;gap:6px;}
+.cf-stmt{display:flex;gap:8px;text-align:left;padding:9px 10px;border:1px solid rgba(190,158,96,.14);background:rgba(255,255,255,.015);color:#d8c6a8;font-family:var(--serif);font-size:12px;line-height:1.7;cursor:pointer;border-radius:3px;transition:all .15s;}
+.cf-stmt:hover{border-color:rgba(200,162,90,.45);}
+.cf-stmt.sel{border-color:var(--gold);background:rgba(160,120,50,.1);}
+.cf-stmt.exposed{border-color:rgba(110,150,100,.4);background:rgba(60,90,50,.12);color:#bfd0b0;}
+.cf-mark{color:var(--gold);flex:none;}
+.cf-questions{display:flex;flex-wrap:wrap;gap:5px;}
+.cf-q{padding:5px 8px;border:1px solid rgba(190,158,96,.2);background:transparent;color:#c8b796;font-size:10px;font-family:var(--serif);cursor:pointer;border-radius:2px;text-align:left;line-height:1.5;}
+.cf-q:hover:not(:disabled){border-color:var(--gold);color:var(--gold);}
+.cf-q:disabled{opacity:.3;cursor:default;}
+.cf-evs{display:flex;flex-wrap:wrap;gap:4px;max-height:190px;overflow:auto;padding-right:3px;}
+.cf-ev{padding:4px 7px;border:1px solid rgba(190,158,96,.18);background:rgba(0,0,0,.12);color:#bda98a;font-size:9px;font-family:var(--serif);cursor:pointer;border-radius:2px;max-width:100%;text-align:left;}
+.cf-ev:hover{border-color:rgba(200,162,90,.55);}
+.cf-ev.sel{border-color:var(--gold);background:rgba(160,120,50,.14);color:var(--gold);}
+.cf-actions{display:flex;gap:5px;margin:12px 0 4px;flex-wrap:wrap;}
+.cf-logbox{border-top:1px solid rgba(190,158,96,.12);padding-top:8px;}
+.cf-log{font-size:10px;line-height:1.8;color:rgba(210,195,170,.62);margin-bottom:5px;}
+.cf-log b{color:var(--gold);margin-right:5px;font-weight:600;}
+.cf-log.system{color:rgba(190,150,150,.6);font-style:italic;}
+.cf-result{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:rgba(4,3,2,.88);backdrop-filter:blur(5px);padding:20px;animation:fadeIn .3s both;}
+.cf-result-card{max-width:580px;width:100%;padding:30px 32px;text-align:center;border:1px solid rgba(190,158,96,.35);background:linear-gradient(180deg,#18120b,#0a0705);}
+.cf-result-card h2{margin:4px 0 12px;font-size:28px;letter-spacing:5px;color:#efdcb8;}
+.cf-result-card p{font-size:13px;line-height:2;color:#d4c2a4;white-space:pre-line;}
+.cf-result-card .actions{justify-content:center;margin-top:20px;}
+.cf-rank{display:inline-block;margin-top:12px;padding:4px 12px;border:1px solid rgba(200,162,90,.4);color:var(--gold);font-size:10px;letter-spacing:2px;}
+.cf-result.lose .cf-result-card h2{color:#d8a0a0;}
+@media (max-width:800px){
+  .confront{padding:0;}
+  .cf-panel{width:100%;height:95vh;border-radius:10px 10px 0 0;}
+  .cf-head{padding:10px 12px;gap:9px;}
+  .cf-portrait{width:58px;height:58px;}
+  .cf-title h2{font-size:18px;margin-bottom:3px;}
+  .cf-bars{gap:8px;}
+  .cf-bar i{width:70px;}
+  .cf-body{flex-direction:column;}
+  .cf-left{flex:1;border-right:0;border-bottom:1px solid rgba(190,158,96,.14);padding:10px 12px;}
+  .cf-right{width:100%;max-height:38%;padding:10px 12px;}
+  .cf-list{grid-template-columns:1fr;padding:10px 12px 20px;}
+  .cf-card img{width:64px;height:84px;}
+}
