@@ -5,7 +5,7 @@
 
 ![《七声》封面](assets/img/cover.jpg)
 
-当前版本：**3.19** · 41 节 · 7 张地图 / 45 个场景 · 16 种结局 · 59 项成就
+当前版本：**3.20** · 41 节 · 7 张地图 / 45 个场景 · 16 种结局 · 59 项成就
 
 ---
 
@@ -67,6 +67,8 @@
 - **二周目**：按 `O` 继承结论、导演旁白、删除场景、结局图谱。
 - **案件工坊**：按 `W` 自定义 6 人案件、校验唯一凶手、试玩、导入导出 JSON。
 - **无障碍 / 手柄**：按 `?` 查看快捷键、字号、高对比、焦点陷阱与手柄映射。
+- **双语 UI**：`?` 面板切换中/英；剧情文本保持中文。
+- **自检**：`F3` 看 FPS/内存/错误；`?` 看音频、手柄、存档状态。
 - **收集**：16 种结局、59 项成就、20 幅画册插画。
 - **存档**：3 个手动存档位 + 自动存档 + 可复制的存档码。
 
@@ -103,6 +105,7 @@
 | `O` | 二周目 / 导演剪辑 |
 | `W` | 案件工坊 |
 | `?` / `F1` | 快捷键与无障碍 |
+| `F3` | 性能角标 |
 | `L` | 回顾（前情） |
 | `Esc` | 关闭面板 / 关闭对话 / 从场景返回地图 |
 | `空格` | 跳过当前打字动画 |
@@ -115,7 +118,7 @@ assets/css/style.css       五套主题 + 动态演出 + 对话框/画册/通讯
 assets/js/core.js          状态、存档、成就、音效、天气粒子、夜巡
 assets/js/puzzles.js       七种谜题引擎
 assets/js/ui.js            章节/地图/场景/对话/画册/搭档/专属插画/档案局
-assets/js/engine/           iso / archive / graph / interrogation / casegen / caseplay / forensics / audio / save2 / ngplus / workshop / a11y / gamepad
+assets/js/engine/           iso / archive / graph / interrogation / casegen / caseplay / forensics / audio / save2 / ngplus / workshop / a11y / gamepad / i18n / perf
 assets/js/main.js          启动与键盘
 assets/js/data/            clues / chapters / scenes / endings / dialogues / companions / omens
 assets/img/                38 幅程序化油画
@@ -126,7 +129,7 @@ tools/                     数据校验器、油画生成器、快捷方式脚�
 - 无框架、无打包、无 npm 依赖；`file://` 可直接运行
 - 存档使用 `localStorage`（`mq3_*`）
 - 插画由 Python + Pillow 程序化生成；音效由 Web Audio 实时合成
-- 开发期测试：313 项 UI 断言 + 31 项全收集通关断言（不随发布包分发）
+- 开发期测试：318 项 UI 断言 + 31 项全收集通关断言（不随发布包分发）
 
 ## 文档
 

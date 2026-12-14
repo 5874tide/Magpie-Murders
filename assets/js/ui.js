@@ -3032,8 +3032,17 @@ const UI = (function () {
       '<div class="help-row"><span>高对比</span><button class="btn tiny ' + (s.contrast ? 'gold' : 'ghost') + '" id="a11yContrast">' + (s.contrast ? '开' : '关') + '</button></div>' +
       '<div class="help-row"><span>减少动画</span><button class="btn tiny ' + (s.reduceMotion ? 'gold' : 'ghost') + '" id="a11yReduce">' + (s.reduceMotion ? '开' : '关') + '</button></div>' +
       '<div class="help-row"><span>手柄</span><button class="btn tiny ' + (s.gamepad !== false ? 'gold' : 'ghost') + '" id="a11yPad">' + (s.gamepad !== false ? '开' : '关') + '</button></div>' +
+      '<div class="help-row"><span>语言</span><button class="btn tiny ghost" id="a11yLang">' +
+      (window.I18N && I18N.getLang() === 'en' ? 'English' : '中文') + '</button></div>' +
       '<div class="ws-label">自检</div><div class="help-audit"><b>' + audit.score + '</b><span>可访问性评分</span>' +
       '<em>' + (audit.issues.length ? audit.issues.slice(0, 4).join(' / ') : '未发现明显问题') + '</em></div>' +
+      '<div class="ws-label">系统状态</div><div class="help-padmap">' + (function () {
+        const p = window.PERF ? PERF.snapshot() : { fps: 0, errors: 0, audio: false, gamepad: false };
+        const sv = window.SAVE2 ? SAVE2.stats() : { count: 0 };
+        return 'FPS ' + p.fps + ' · 错误 ' + p.errors + ' · 音频 ' + (p.audio ? '已启动' : '待交互') +
+          ' · 手柄 ' + (p.gamepad ? '已连接' : '未连接') + '<br>存档快照 ' + sv.count + ' 张 · 语言 ' + (p.lang === 'en' ? 'English' : '中文') +
+          '<br>F3 显示性能角标';
+      })() + '</div>' +
       '<div class="ws-label">手柄映射</div><div class="help-padmap">A 确认 · B 返回 · X 对话 · Y 地图 · 十字键移动焦点 · Start 设置</div>' +
       '</div></div>';
     document.getElementById('helpClose').onclick = closeHelp;
@@ -3058,6 +3067,11 @@ const UI = (function () {
     document.getElementById('a11yPad').onclick = function () {
       MG.setSetting('gamepad', MG.settings.gamepad === false);
       if (window.GAMEPAD) GAMEPAD.setEnabled(MG.settings.gamepad !== false);
+      renderHelp();
+    };
+    document.getElementById('a11yLang').onclick = function () {
+      if (!window.I18N) return;
+      I18N.setLang(I18N.getLang() === 'en' ? 'zh' : 'en');
       renderHelp();
     };
   }
@@ -3120,7 +3134,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.19 · 41 节 · 45 场景 · 94 条线索 · 59 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.20 · 41 节 · 45 场景 · 94 条线索 · 59 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -3207,7 +3221,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.19') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.20') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +

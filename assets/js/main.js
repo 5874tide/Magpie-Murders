@@ -69,6 +69,7 @@
         return;
       }
       if (e.key === '?' || e.key === 'F1') { e.preventDefault(); helpOpen ? UI.closeHelp() : UI.openHelp(); return; }
+      if (e.key === 'F3') { e.preventDefault(); if (window.PERF) PERF.toggle(); return; }
       if (MG.state.screen === 'title') return;
       const k = e.key.toLowerCase();
       if (k === 'm') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openMapSelect(); }
