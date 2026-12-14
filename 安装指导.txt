@@ -1,6 +1,6 @@
 ﻿============================================================
   喜鹊谜案 · 七声秘密 —— 安装指导
-  完全版 3.12（绿色免安装）
+  完全版 3.13（绿色免安装）
 ============================================================
 
 一、这是什么"安装"
@@ -32,6 +32,8 @@
   assets/js/engine/archive.js  全档案索引与检索
   assets/js/engine/graph.js    人物关系力导向图
   assets/js/engine/interrogation.js  对质审问状态机
+  assets/js/engine/casegen.js        程序化案件生成 / 约束求解
+  assets/js/engine/caseplay.js       读书会案件会话
   assets/js/main.js        启动与键盘
   assets/js/data/clues.js       线索 / 证物 / 推演 / 人物
   assets/js/data/chapters.js    41 节剧情（含后日谈、书中书与第七个读者）
@@ -43,6 +45,7 @@
   assets/js/data/timeline.js    全案红线：十三张事件卡
   assets/js/data/relations.js   人物关系节点与边
   assets/js/data/interrogations.js 三场对质的数据
+  assets/js/data/case_data.js   读书会案件素材（人物 / 房间 / 凶器 / 时间）
   assets/img/              39 幅程序化油画（20 插画 + 19 肖像；宽屏两侧会裁切展示）
   docs/                    攻略、设定集、更新日志、项目说明
   tools/validate.js        数据校验（开发用，需 Node.js）

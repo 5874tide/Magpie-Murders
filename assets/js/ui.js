@@ -2282,6 +2282,114 @@ const UI = (function () {
     }
   }
 
+  /* ---------------- 读书会程序化案件 ---------------- */
+  let cgCase = null, cgSession = null, cgSel = null, cgIso = null, cgBusy = false;
+
+  function openCaseGen(seed) {
+    if (typeof CASEGEN === 'undefined') { MG.toast('读书会还没准备好。'); return; }
+    if (!cgCase || seed !== undefined) {
+      const s = seed === undefined ? Date.now() : seed;
+      cgCase = CASEGEN.generate(s);
+      cgSession = CASEPLAY.create(cgCase);
+      cgSel = null;
+    }
+    renderCaseGen();
+    document.getElementById('casegen').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+
+  function closeCaseGen() {
+    if (cgIso) { cgIso.destroy(); cgIso = null; }
+    document.getElementById('casegen').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function newCase(daily) {
+    if (cgBusy) return;
+    cgBusy = true;
+    const seed = daily ? CASEGEN.dailySeed() : (Date.now() ^ Math.floor(Math.random() * 999999));
+    setTimeout(function () {
+      cgCase = CASEGEN.generate(seed);
+      cgSession = CASEPLAY.create(cgCase);
+      cgSel = null;
+      cgBusy = false;
+      renderCaseGen();
+    }, 30);
+  }
+
+  function renderCaseGen() {
+    if (!cgCase) return;
+    if (cgIso) { cgIso.destroy(); cgIso = null; }
+    const c = cgCase, st = cgSession.state;
+    const room = c.rooms[c.crimeRoom], time = c.times[c.crimeTime];
+    const suspects = c.suspects.map(function (s, i) {
+      return '<button class="cg-suspect ' + (cgSel === i ? 'sel' : '') + '" data-cg="' + i + '">' +
+        '<img src="' + esc(s.img) + '" alt="">' +
+        '<b>' + esc(s.n) + '</b><span>' + esc(s.role) + '</span>' +
+        '<em>自称：' + esc(c.rooms[s.claimRoom].n) + ' · ' + esc(c.times[s.claimTime]) + '</em></button>';
+    }).join('');
+    const clues = c.clues.map(function (x, i) {
+      return '<div class="cg-clue"><b>' + (i + 1 < 10 ? '0' : '') + (i + 1) + '</b><span>' + esc(x.text) + '</span></div>';
+    }).join('');
+    const done = st.over;
+    document.getElementById('cgBody').innerHTML =
+      '<div class="cg-head"><div><div class="cw-kicker">读 书 会 · 第 ' + (MG.caseCount() + 1) + ' 案</div>' +
+      '<h2>' + esc(c.victim.n) + ' 之 死</h2>' +
+      '<div class="cg-meta"><span>死者 · ' + esc(c.victim.role) + '</span>' +
+      '<span>现场 · ' + esc(room.n) + '</span><span>凶器 · ' + esc(c.weapon) + '</span>' +
+      '<span>时间 · ' + esc(time) + '</span></div></div>' +
+      '<div class="cg-nav"><button class="btn tiny" id="cgDaily">每 日 一 案</button>' +
+      '<button class="btn tiny ghost" id="cgNew">换 一 案</button>' +
+      '<button class="close-x" id="cgClose">✕</button></div></div>' +
+      '<div class="cg-main"><div class="cg-left"><div class="cg-iso"><canvas id="cgIso"></canvas></div>' +
+      '<div class="cg-label">六名读书会成员</div><div class="cg-suspects">' + suspects + '</div>' +
+      '<div class="actions cg-actions"><button class="btn gold" id="cgAccuse" ' + (done ? 'disabled' : '') + '>指 认 凶 手</button>' +
+      '<span class="cg-tip">' + (st.attempts ? '已指认 ' + st.attempts + ' / 3 次' : '选中一个人，再指认。') + '</span></div></div>' +
+      '<aside class="cg-right"><div class="cg-label">案卷 · 线索</div><div class="cg-clues">' + clues + '</div>' +
+      '<div class="cg-label">记录</div><div class="cg-log">' + (st.log.length ? st.log.map(function (l) {
+        return '<div><b>' + (l.who === 'you' ? '你' : '·') + '</b>' + esc(l.text) + '</div>';
+      }).join('') : '<div class="cg-empty">还没有指认。</div>') + '</div></aside></div>' +
+      (done ? '<div class="cg-result ' + (st.solved ? 'win' : 'lose') + '"><div class="cg-result-card">' +
+        '<div class="cw-kicker">' + (st.solved ? '读 书 会 · 结 案' : '本 案 封 存') + '</div>' +
+        '<h2>' + (st.solved ? '就 是 他' : '三 次 都 错 了') + '</h2>' +
+        '<p>' + (st.solved
+          ? '凶手是' + esc(c.suspects[c.culprit].n) + '。' + esc(c.motive) + '。凶器是' + esc(c.weapon) + '，案发在' + esc(room.n) + '，' + esc(time) + '。'
+          : '正确答案是' + esc(c.suspects[c.culprit].n) + '。' + esc(c.motive) + '。') + '</p>' +
+        (st.solved ? '<div class="cf-rank">评分 · ' + cgSession.score() + '</div>' : '') +
+        '<div class="actions"><button class="btn" id="cgAgain">再 来 一 案</button>' +
+        '<button class="btn ghost" id="cgExit">离 开</button></div></div></div>' : '');
+
+    document.getElementById('cgClose').onclick = closeCaseGen;
+    document.getElementById('cgNew').onclick = function () { newCase(false); };
+    document.getElementById('cgDaily').onclick = function () { newCase(true); };
+    MG.$$('[data-cg]').forEach(function (b) {
+      b.onclick = function () { cgSel = +b.dataset.cg; renderCaseGen(); };
+    });
+    const acc = document.getElementById('cgAccuse');
+    if (acc) acc.onclick = function () {
+      if (cgSel === null) { MG.toast('先选一个读书会成员。'); return; }
+      const r = cgSession.accuse(cgSel);
+      if (r.solved) { MG.caseWin(cgCase.seed); MG.AUD.sfx('ok'); }
+      else MG.AUD.sfx('bad');
+      renderCaseGen();
+    };
+    const again = document.getElementById('cgAgain');
+    if (again) again.onclick = function () { newCase(false); };
+    const exit = document.getElementById('cgExit');
+    if (exit) exit.onclick = closeCaseGen;
+
+    const cv = document.getElementById('cgIso');
+    if (cv && window.ISO) {
+      cgIso = ISO.mount(cv, {
+        rooms: c.rooms.map(function (r, i) {
+          return { id: 'r' + i, name: r.n, x: r.x, y: r.y, w: r.w, h: r.h, person: false, locked: false, done: i === c.crimeRoom };
+        }),
+        theme: 'old', reduceMotion: true
+      });
+    }
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -2339,7 +2447,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.12 · 41 节 · 45 场景 · 94 条线索 · 52 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.13 · 41 节 · 45 场景 · 94 条线索 · 54 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -2425,7 +2533,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.12') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.13') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -2456,7 +2564,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -2509,6 +2617,7 @@ const UI = (function () {
         else if (a === 'casewall') openCaseWall();
         else if (a === 'archive') openArchive();
         else if (a === 'confront') openConfront();
+        else if (a === 'casegen') openCaseGen();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -2526,6 +2635,8 @@ const UI = (function () {
     if (ar) ar.onclick = function (e) { if (e.target === ar) closeArchive(); };
     const cf = document.getElementById('confront');
     if (cf) cf.onclick = function (e) { if (e.target === cf) closeConfront(); };
+    const cg = document.getElementById('casegen');
+    if (cg) cg.onclick = function (e) { if (e.target === cg) closeCaseGen(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -2566,6 +2677,8 @@ const UI = (function () {
     closeArchive: closeArchive,
     openConfront: openConfront,
     closeConfront: closeConfront,
+    openCaseGen: openCaseGen,
+    closeCaseGen: closeCaseGen,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,

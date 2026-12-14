@@ -39,6 +39,7 @@
         <button class="chip" data-act="omens" title="夜巡手记 (H)">夜巡<span class="badge" id="badgeOmens">0</span></button>
         <button class="chip" data-act="casewall" title="全案红线 (Y)">案卷</button>
         <button class="chip" data-act="confront" title="对质审问 (J)">对质</button>
+        <button class="chip" data-act="casegen" title="读书会案件 (B)">读书会</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="settings" title="设置">⚙</button>
@@ -80,6 +81,10 @@
   <div class="cf-panel paper" id="cfBody"></div>
 </div>
 
+<div class="casegen" id="casegen" role="dialog" aria-modal="true" aria-label="读书会案件">
+  <div class="cg-panel paper" id="cgBody"></div>
+</div>
+
 <div class="whisper" id="whisper" aria-live="polite"></div>
 <div class="scare" id="scare" aria-hidden="true"></div>
 <div class="omen-fx" id="omenFx" aria-hidden="true"></div>
@@ -107,10 +112,13 @@
 <script src="assets/js/data/timeline.js"></script>
 <script src="assets/js/data/relations.js"></script>
 <script src="assets/js/data/interrogations.js"></script>
+<script src="assets/js/data/case_data.js"></script>
 <script src="assets/js/engine/iso.js"></script>
 <script src="assets/js/engine/archive.js"></script>
 <script src="assets/js/engine/graph.js"></script>
 <script src="assets/js/engine/interrogation.js"></script>
+<script src="assets/js/engine/casegen.js"></script>
+<script src="assets/js/engine/caseplay.js"></script>
 <script src="assets/js/puzzles.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/main.js"></script>
