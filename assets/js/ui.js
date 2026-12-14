@@ -3076,6 +3076,101 @@ const UI = (function () {
     };
   }
 
+  /* ---------------- 青梧镇街区 ---------------- */
+  let townMap = null, townSel = null;
+
+  function openTown() {
+    if (typeof TOWN === 'undefined') { MG.toast('街区还没加载。'); return; }
+    if (!MG.flag('map_real')) { MG.toast('等你在听鹊轩住下，才认得青梧镇的路。'); return; }
+    TOWN.init();
+    townSel = TOWN.at();
+    renderTown();
+    document.getElementById('town').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+  function closeTown() {
+    if (townMap) { townMap.destroy(); townMap = null; }
+    document.getElementById('town').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function renderTown() {
+    if (townMap) { townMap.destroy(); townMap = null; }
+    const t = TOWN.clock();
+    const loc = TOWN.location(townSel);
+    const npcs = TOWN.npcsAt(townSel);
+    const notes = TOWN.noteAt(townSel).filter(function (n) { return !TOWN.hasNote(n.id); });
+    const step = TOWN.stepAt(townSel);
+    const exits = TOWN.neighbors(townSel);
+    const visited = TOWN.locations().filter(function (l) { return MG.state.town.visited[l.id]; });
+    const p = TOWN.progress();
+
+    document.getElementById('townBody').innerHTML =
+      '<div class="town-head"><div><div class="cw-kicker">青 梧 镇 · 街 区</div><h2>' + esc(loc.n) + '</h2>' +
+      '<p>' + t.label + ' · ' + t.weatherName + ' · 街谈 ' + p.notes + ' · 支线 ' + p.cases + '/' + p.totalCases + '</p></div>' +
+      '<div class="town-actions"><button class="btn tiny ghost" id="townWait">等 待 两 小 时</button>' +
+      '<button class="close-x" id="townClose">✕</button></div></div>' +
+      '<div class="town-main"><div class="town-map"><canvas id="townMap"></canvas></div>' +
+      '<aside class="town-side"><div class="town-place"><h3>' + esc(loc.n) + '</h3><p>' + esc(loc.desc) + '</p></div>' +
+      (npcs.length ? '<div class="town-label">在场</div>' + npcs.map(function (n, i) {
+        return '<button class="town-npc" data-townnpc="' + i + '"><img src="' + esc(n.img) + '" alt="">' +
+          '<b>' + esc(n.n) + '</b><span>' + esc(n.lines[0] || '') + '</span></button>';
+      }).join('') : '') +
+      (notes.length ? '<div class="town-label">街谈</div>' + notes.map(function (n, i) {
+        return '<button class="town-note" data-townnote="' + esc(n.id) + '"><b>' + esc(n.t) + '</b><span>' + esc(n.d) + '</span></button>';
+      }).join('') : '') +
+      (step ? '<div class="town-label">支线 · ' + esc(step.case.t) + '</div>' +
+        '<div class="town-case"><p>' + esc(step.step.text) + '</p>' +
+        '<button class="btn tiny gold" id="townStep">跟 进</button></div>' : '') +
+      '<div class="town-label">可走的路</div><div class="town-exits">' + exits.map(function (id) {
+        return '<button data-towngo="' + esc(id) + '">' + esc(TOWN.location(id).n) + '</button>';
+      }).join('') + '</div>' +
+      '<div class="town-label">已去过</div><div class="town-fast">' + visited.map(function (l) {
+        return '<button data-towngo="' + esc(l.id) + '">' + esc(l.n) + '</button>';
+      }).join('') + '</div></aside></div>';
+
+    document.getElementById('townClose').onclick = closeTown;
+    document.getElementById('townWait').onclick = function () { TOWN.advance(2); renderTown(); };
+    MG.$$('[data-towngo]').forEach(function (b) {
+      b.onclick = function () {
+        const r = TOWN.travel(b.dataset.towngo);
+        if (!r.ok) { MG.toast(r.text); return; }
+        townSel = b.dataset.towngo; renderTown(); MG.AUD.sfx('page');
+      };
+    });
+    MG.$$('[data-townnote]').forEach(function (b) {
+      b.onclick = function () {
+        const n = TOWN.noteAt(townSel).filter(function (x) { return x.id === b.dataset.townnote; })[0];
+        if (n) { TOWN.collectNote(n); MG.toast('记下：' + n.t); renderTown(); }
+      };
+    });
+    MG.$$('[data-townnpc]').forEach(function (b) {
+      b.onclick = function () {
+        const n = npcs[+b.dataset.townnpc];
+        if (!n) return;
+        if (typeof DIALOGUES !== 'undefined' && DIALOGUES[n.n]) openChat(n.n);
+        else MG.toast(n.lines[Math.floor(Math.random() * n.lines.length)] || ('「' + n.n + '看了你一眼。」'));
+      };
+    });
+    const st = document.getElementById('townStep');
+    if (st) st.onclick = function () {
+      const r = TOWN.advanceCase(step.case);
+      MG.toast(r.done ? '支线完成：' + step.case.t : '记下一步。');
+      renderTown();
+    };
+
+    const cv = document.getElementById('townMap');
+    if (cv) {
+      townMap = TOWNMAP.mount(cv, { onSelect: function (id) {
+        const r = TOWN.travel(id);
+        if (!r.ok) { MG.toast('先走到相邻的地点。'); return; }
+        townSel = id; renderTown(); MG.AUD.sfx('page');
+      } });
+      townMap.setAt(townSel);
+    }
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -3134,7 +3229,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.20 · 41 节 · 45 场景 · 94 条线索 · 59 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.1 · 41 节 · 45 场景 · 94 条线索 · 61 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -3221,7 +3316,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.20') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.1') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -3252,7 +3347,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -3319,6 +3414,7 @@ const UI = (function () {
         else if (a === 'vault') openVault();
         else if (a === 'ngplus') openNGPlus();
         else if (a === 'workshop') openWorkshop();
+        else if (a === 'town') openTown();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -3351,6 +3447,8 @@ const UI = (function () {
     if (ws) ws.onclick = function (e) { if (e.target === ws) closeWorkshop(); };
     const help = document.getElementById('help');
     if (help) help.onclick = function (e) { if (e.target === help) closeHelp(); };
+    const town = document.getElementById('town');
+    if (town) town.onclick = function (e) { if (e.target === town) closeTown(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -3403,6 +3501,8 @@ const UI = (function () {
     closeNGPlus: closeNGPlus,
     openWorkshop: openWorkshop,
     closeWorkshop: closeWorkshop,
+    openTown: openTown,
+    closeTown: closeTown,
     openHelp: openHelp,
     closeHelp: closeHelp,
     openGallery: openGallery,

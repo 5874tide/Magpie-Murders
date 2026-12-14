@@ -1,6 +1,6 @@
 ﻿============================================================
   喜鹊谜案 · 七声秘密 —— 安装指导
-  完全版 3.20（绿色免安装）
+  完全版 4.1（绿色免安装）
 ============================================================
 
 一、这是什么"安装"
@@ -43,6 +43,8 @@
   assets/js/engine/gamepad.js       手柄映射
   assets/js/engine/i18n.js          双语 UI 管线
   assets/js/engine/perf.js          性能角标 / 系统自检
+  assets/js/engine/town.js          青梧镇街区 / 时间 / 日程 / 支线
+  assets/js/engine/townmap.js       街区 Canvas 地图
   assets/js/data/director.js         导演旁白 / 删除场景
   assets/js/main.js        启动与键盘
   assets/js/data/clues.js       线索 / 证物 / 推演 / 人物

@@ -45,6 +45,7 @@
         <button class="chip" data-act="vault" title="存档与回放 (P)">存档</button>
         <button class="chip" data-act="ngplus" title="二周目 / 导演剪辑">二周目</button>
         <button class="chip" data-act="workshop" title="案件工坊 (W)">工坊</button>
+        <button class="chip" data-act="town" title="青梧镇街区 (R)">街区</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="help" title="快捷键与无障碍 (?)">?</button>
@@ -115,6 +116,10 @@
   <div class="help-panel paper" id="helpBody"></div>
 </div>
 
+<div class="town" id="town" role="dialog" aria-modal="true" aria-label="青梧镇街区">
+  <div class="town-panel paper" id="townBody"></div>
+</div>
+
 <div id="a11yLive" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 <div id="perfHud" class="perf-hud" aria-hidden="true"></div>
 
@@ -147,6 +152,7 @@
 <script src="assets/js/data/interrogations.js"></script>
 <script src="assets/js/data/case_data.js"></script>
 <script src="assets/js/data/director.js"></script>
+<script src="assets/js/data/town.js"></script>
 <script src="assets/js/engine/iso.js"></script>
 <script src="assets/js/engine/archive.js"></script>
 <script src="assets/js/engine/graph.js"></script>
@@ -162,6 +168,8 @@
 <script src="assets/js/engine/a11y.js"></script>
 <script src="assets/js/engine/gamepad.js"></script>
 <script src="assets/js/engine/perf.js"></script>
+<script src="assets/js/engine/town.js"></script>
+<script src="assets/js/engine/townmap.js"></script>
 <script src="assets/js/puzzles.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/main.js"></script>

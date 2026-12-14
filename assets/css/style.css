@@ -2243,3 +2243,46 @@ body.a11y-reduce *,body.a11y-reduce *::before,body.a11y-reduce *::after{animatio
   letter-spacing:.5px;pointer-events:none;backdrop-filter:blur(3px);
 }
 .perf-hud.on{display:block;}
+
+/* ============================================================
+   4.1 · 青梧镇街区
+   ============================================================ */
+.town{position:fixed;inset:0;z-index:88;display:none;align-items:center;justify-content:center;background:rgba(3,3,3,.94);backdrop-filter:blur(10px);padding:14px;}
+.town.open{display:flex;animation:fadeIn .22s both;}
+.town-panel{width:min(1180px,97vw);height:min(91vh,900px);padding:0;display:flex;flex-direction:column;overflow:hidden;background:linear-gradient(180deg,#12100c,#090705 72%,#070504);border:1px solid rgba(180,148,88,.3);box-shadow:0 40px 120px rgba(0,0,0,.85);}
+.town-head{display:flex;gap:12px;align-items:flex-start;padding:14px 18px 10px;border-bottom:1px solid rgba(180,148,88,.18);flex:none;}
+.town-head > div:first-child{flex:1;}
+.town-head h2{margin:2px 0 4px;font-size:23px;letter-spacing:3px;color:#ebd9b8;}
+.town-head p{margin:0;font-size:10px;color:var(--ink-dim);letter-spacing:1px;}
+.town-actions{display:flex;gap:5px;align-items:center;flex:none;}
+.town-head .close-x{position:static;flex:none;}
+.town-main{flex:1;min-height:0;display:flex;overflow:hidden;}
+.town-map{flex:1;min-width:0;position:relative;border-right:1px solid rgba(190,158,96,.14);background:#080604;}
+.town-map canvas{display:block;width:100%;height:100%;cursor:grab;}
+.town-side{width:310px;flex:none;padding:12px 14px;overflow:auto;background:rgba(0,0,0,.15);}
+.town-place h3{margin:0 0 5px;font-size:18px;letter-spacing:2px;color:#e2cfae;}
+.town-place p{margin:0 0 8px;font-size:10.5px;line-height:1.8;color:var(--ink-dim);}
+.town-label{font-size:8px;letter-spacing:2px;color:var(--gold);margin:11px 0 6px;}
+.town-npc{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:6px;margin-bottom:4px;border:1px solid rgba(190,158,96,.16);background:rgba(255,255,255,.012);cursor:pointer;font-family:var(--serif);}
+.town-npc:hover{border-color:rgba(200,162,90,.5);}
+.town-npc img{width:34px;height:42px;object-fit:cover;object-position:50% 22%;filter:saturate(.75);}
+.town-npc b{display:block;font-size:11px;color:#e2cfae;}
+.town-npc span{display:block;font-size:8.5px;color:var(--ink-dim);margin-top:2px;}
+.town-note{display:block;width:100%;text-align:left;padding:6px 8px;margin-bottom:4px;border:1px solid rgba(190,158,96,.16);background:rgba(255,255,255,.012);cursor:pointer;font-family:var(--serif);}
+.town-note:hover{border-color:rgba(200,162,90,.5);}
+.town-note b{display:block;font-size:10.5px;color:#d8c6a8;}
+.town-note span{display:block;font-size:8.5px;line-height:1.6;color:var(--ink-dim);margin-top:2px;}
+.town-case{padding:7px 8px;border:1px solid rgba(200,162,90,.25);background:rgba(160,120,50,.05);}
+.town-case p{margin:0 0 6px;font-size:9.5px;line-height:1.7;color:rgba(210,195,170,.65);}
+.town-exits,.town-fast{display:flex;flex-wrap:wrap;gap:4px;}
+.town-exits button,.town-fast button{padding:3px 7px;border:1px solid rgba(190,158,96,.2);background:transparent;color:#c8b796;font-size:9px;font-family:var(--serif);cursor:pointer;}
+.town-exits button:hover,.town-fast button:hover{border-color:var(--gold);color:var(--gold);}
+@media (max-width:900px){
+  .town{padding:0;}
+  .town-panel{width:100%;height:95vh;border-radius:10px 10px 0 0;}
+  .town-head{padding:10px 12px 7px;}
+  .town-head h2{font-size:18px;}
+  .town-main{flex-direction:column;}
+  .town-map{flex:1;border-right:0;border-bottom:1px solid rgba(190,158,96,.14);min-height:40%;}
+  .town-side{width:100%;max-height:48%;padding:9px 11px;}
+}

@@ -156,6 +156,7 @@ window.MG = (function () {
       director: false,
       carry: [],
       runLabel: '',
+      town: { day: 1, hour: 9, weather: 'rain', at: 'publisher', visited: { publisher: 1 }, notes: [], cases: {} },
       startedAt: now(),
       playedMs: 0
     };

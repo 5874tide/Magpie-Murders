@@ -38,6 +38,7 @@
       const ngplus = document.getElementById('ngplus');
       const workshop = document.getElementById('workshop');
       const help = document.getElementById('help');
+      const town = document.getElementById('town');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
@@ -51,8 +52,10 @@
       const ngOpen = ngplus && ngplus.classList.contains('open');
       const wsOpen = workshop && workshop.classList.contains('open');
       const helpOpen = help && help.classList.contains('open');
+      const townOpen = town && town.classList.contains('open');
       if (e.key === 'Escape') {
-        if (helpOpen) { UI.closeHelp(); }
+        if (townOpen) { UI.closeTown(); }
+        else if (helpOpen) { UI.closeHelp(); }
         else if (wsOpen) { UI.closeWorkshop(); }
         else if (ngOpen) { UI.closeNGPlus(); }
         else if (vaultOpen) { UI.closeVault(); }
@@ -89,6 +92,7 @@
       else if (k === 'p') { e.preventDefault(); vaultOpen ? UI.closeVault() : UI.openVault(); }
       else if (k === 'o') { e.preventDefault(); ngOpen ? UI.closeNGPlus() : UI.openNGPlus(); }
       else if (k === 'w') { e.preventDefault(); wsOpen ? UI.closeWorkshop() : UI.openWorkshop(); }
+      else if (k === 'r') { e.preventDefault(); townOpen ? UI.closeTown() : UI.openTown(); }
       else if (k === ' ' && !isOpen) { UI.finishType(); }
     });
 
