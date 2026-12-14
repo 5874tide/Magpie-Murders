@@ -153,6 +153,94 @@ const TOWN_INTERIORS = {
       { id: 'i_bag', room: 'platform', n: '无人认领的行李', d: '行李牌上写着「陈」。', note: 'n_i_bag' },
       { id: 'i_dispatch', room: 'dispatch', n: '调度记录', d: '九月十七日，加开一班，未登记乘客。' }
     ]
+  },
+  market: {
+    rooms: [{ id: 'stall', n: '摊位', x: 4, y: 20, w: 28, h: 50 }, { id: 'fish', n: '鱼市', x: 36, y: 20, w: 28, h: 50 }, { id: 'back', n: '后巷', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_fish', room: 'fish', n: '鱼摊', d: '鱼鳞下面压着一张湿透的纸条：「桥下见。」', note: 'n_i_fish' },
+      { id: 'i_scale', room: 'stall', n: '公平秤', d: '秤砣上刻着「1984」。' },
+      { id: 'i_crate', room: 'back', n: '空纸箱', d: '箱底印着出版社的地址。' }
+    ]
+  },
+  clinic: {
+    rooms: [{ id: 'hall3', n: '走廊', x: 4, y: 20, w: 28, h: 50 }, { id: 'ward', n: '病房', x: 36, y: 20, w: 28, h: 50 }, { id: 'office2', n: '诊室', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_record', room: 'office2', n: '病历', d: '一九八四年九月十七日，一名女性，坠楼。', note: 'n_i_record' },
+      { id: 'i_bed', room: 'ward', n: '靠窗的病床', d: '床头卡是空的，枕头下有一枚校徽。' },
+      { id: 'i_bottle', room: 'hall3', n: '消毒水瓶', d: '瓶身贴着「七声」的标签。' }
+    ]
+  },
+  church: {
+    rooms: [{ id: 'nave', n: '中殿', x: 4, y: 20, w: 28, h: 50 }, { id: 'side', n: '侧廊', x: 36, y: 20, w: 28, h: 50 }, { id: 'back2', n: '后室', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_bench', room: 'nave', n: '第一排长椅', d: '椅背刻着「陆」和「岳」。', note: 'n_i_bench' },
+      { id: 'i_candle', room: 'side', n: '蜡烛', d: '七根，只点了一根。' },
+      { id: 'i_book3', room: 'back2', n: '登记簿', d: '最后一页的日期是 1984.9.17。' }
+    ]
+  },
+  alley: {
+    rooms: [{ id: 'mouth', n: '巷口', x: 4, y: 20, w: 28, h: 50 }, { id: 'mid', n: '巷中', x: 36, y: 20, w: 28, h: 50 }, { id: 'end', n: '尽头', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_plate', room: 'mid', n: '门牌', d: '十三号的门牌背面刻着「陆」。', note: 'n_i_plate' },
+      { id: 'i_wall', room: 'end', n: '砖墙', d: '有一块砖是新的，敲上去是空的。' },
+      { id: 'i_bike', room: 'mouth', n: '旧自行车', d: '车筐里有一张 1984 年的车票。' }
+    ]
+  },
+  dock: {
+    rooms: [{ id: 'pier', n: '码头', x: 4, y: 20, w: 28, h: 50 }, { id: 'shed', n: '仓库', x: 36, y: 20, w: 28, h: 50 }, { id: 'water', n: '水边', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_pier', room: 'pier', n: '旧桥墩', d: '水位低时露出，缆绳磨过的痕迹很深。', note: 'n_i_pier' },
+      { id: 'i_rope', room: 'shed', n: '缆绳', d: '断口是齐的，不像被水冲断。' },
+      { id: 'i_boat', room: 'water', n: '小船', d: '船底有一层新漆，盖住了旧名字。' }
+    ]
+  },
+  bridge: {
+    rooms: [{ id: 'head', n: '桥头', x: 4, y: 20, w: 28, h: 50 }, { id: 'mid2', n: '桥中', x: 36, y: 20, w: 28, h: 50 }, { id: 'third', n: '第三孔', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_patch', room: 'third', n: '补丁', d: '第三孔的石头颜色比旁边新。', note: 'n_i_patch' },
+      { id: 'i_lamp', room: 'head', n: '马灯', d: '灯罩里有一小截烧焦的缆绳。', note: 'n_i_lamp' },
+      { id: 'i_rail', room: 'mid2', n: '栏杆', d: '有一道旧划痕，高度到人的腰。' }
+    ]
+  },
+  river: {
+    rooms: [{ id: 'bank', n: '河岸', x: 4, y: 20, w: 28, h: 50 }, { id: 'steps', n: '台阶', x: 36, y: 20, w: 28, h: 50 }, { id: 'reeds', n: '芦苇', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_step', room: 'steps', n: '第三级台阶', d: '水线比今天的水位高出一大截。', note: 'n_i_step' },
+      { id: 'i_lamp2', room: 'bank', n: '旧马灯', d: '灯油早就干了。' },
+      { id: 'i_reeds', room: 'reeds', n: '芦苇丛', d: '里面卡着一只纸船，船里有字。' }
+    ]
+  },
+  ruin: {
+    rooms: [{ id: 'wall', n: '断墙', x: 4, y: 20, w: 28, h: 50 }, { id: 'rubble', n: '瓦砾', x: 36, y: 20, w: 28, h: 50 }, { id: 'hole', n: '地基', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_bird', room: 'wall', n: '墙上的喜鹊', d: '眼睛是新画的，颜料还没干。', note: 'n_i_bird' },
+      { id: 'i_brick', room: 'rubble', n: '编号砖', d: '砖上写着「十三」，被划掉又写上。' },
+      { id: 'i_hole', room: 'hole', n: '地基', d: '下面有一间小小的地下室。' }
+    ]
+  },
+  carehome: {
+    rooms: [{ id: 'porch', n: '门廊', x: 4, y: 20, w: 28, h: 50 }, { id: 'room2', n: '房间', x: 36, y: 20, w: 28, h: 50 }, { id: 'garden', n: '小花园', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_flower', room: 'porch', n: '塑料花', d: '花盆底下压着一张 1984 年的照片。', note: 'n_i_flower' },
+      { id: 'i_bed2', room: 'room2', n: '床头柜', d: '抽屉里有一把钥匙，标签写着「十三」。' },
+      { id: 'i_garden', room: 'garden', n: '石凳', d: '凳面刻着「秀云」两个字。' }
+    ]
+  },
+  busstop: {
+    rooms: [{ id: 'sign', n: '站牌', x: 4, y: 20, w: 28, h: 50 }, { id: 'shelter', n: '候车棚', x: 36, y: 20, w: 28, h: 50 }, { id: 'road', n: '路边', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_sign', room: 'sign', n: '站牌', d: '只剩一个「青」字。', note: 'n_i_sign' },
+      { id: 'i_seat', room: 'shelter', n: '长椅', d: '椅背刻着「等」和日期。' },
+      { id: 'i_road', room: 'road', n: '柏油路', d: '有一道旧刹车痕，一直延伸到桥。' }
+    ]
+  },
+  hill: {
+    rooms: [{ id: 'path', n: '山路', x: 4, y: 20, w: 28, h: 50 }, { id: 'top', n: '山顶', x: 36, y: 20, w: 28, h: 50 }, { id: 'trees', n: '树林', x: 68, y: 20, w: 28, h: 50 }],
+    hotspots: [
+      { id: 'i_view', room: 'top', n: '山顶', d: '从这里能看见整座镇，和断过的桥。', note: 'n_i_view' },
+      { id: 'i_tree', room: 'trees', n: '树上的纸喜鹊', d: '七只，第七只没有眼睛。' },
+      { id: 'i_path', room: 'path', n: '石阶', d: '有一级松了，下面压着东西。' }
+    ]
   }
 };
 
@@ -203,6 +291,35 @@ const TOWN_CASES_EXTRA = [
 
 const TOWN_SHOPS = {
   bookshop: [{ id: 'map', n: '旧镇地图', price: 5, d: '手绘的青梧镇，十三号还在。' }, { id: 'postcard', n: '旧明信片', price: 3, d: '背面写着「雨停了就回来」。' }],
-  teahouse: [{ id: 'tea', n: '一壶热茶', price: 4, d: '喝完可以多坐一小时。' }],
-  post: [{ id: 'stamp', n: '旧邮票', price: 2, d: '面值八分，早就不能用了。' }]
+  teahouse: [{ id: 'tea', n: '一壶热茶', price: 4, d: '喝完可以多坐一小时。' }, { id: 'cake', n: '桂花糕', price: 3, d: '顾昀说，甜的东西能压住雨气。' }],
+  post: [{ id: 'stamp', n: '旧邮票', price: 2, d: '面值八分，早就不能用了。' }, { id: 'envelope', n: '牛皮纸信封', price: 2, d: '没有地址栏。' }],
+  market: [{ id: 'fish', n: '一条鲫鱼', price: 4, d: '鱼贩说，今天刚从河里捞的。' }],
+  clinic: [{ id: 'bandage', n: '纱布', price: 3, d: '护士多给了你一卷。' }]
 };
+
+const TOWN_COMMISSION_TEMPLATES = [
+  { t: '去看看', d: '去{loc}看一眼，回来告诉我。', reward: 3, type: 'visit' },
+  { t: '带句话', d: '替我向{npc}问声好。', reward: 4, type: 'talk' },
+  { t: '找一张纸', d: '在{loc}找一张写着字的纸。', reward: 5, type: 'note' },
+  { t: '听听雨', d: '在{loc}待一会儿，别打伞。', reward: 3, type: 'visit' },
+  { t: '买点东西', d: '去{loc}的柜台买一样东西。', reward: 2, type: 'shop' }
+];
+
+const TOWN_RELATIONS = [
+  { a: '顾昀', b: '白莘', label: '旧识' },
+  { a: '白莘', b: '林小满', label: '同事' },
+  { a: '韩松', b: '顾昀', label: '作者与编辑' },
+  { a: '白羽', b: '白莘', label: '父女' },
+  { a: '魏伯', b: '王妈', label: '街坊' },
+  { a: '陈念', b: '陈默', label: '父子' },
+  { a: '唐见微', b: '顾昀', label: '作者与编辑' },
+  { a: '老赵', b: '白羽', label: '旧识' }
+];
+
+const TOWN_RANDOM_EVENTS = [
+  { id: 'umbrella', t: '一把伞递过来', d: '有人在雨里给你让了半步伞。' },
+  { id: 'bell', t: '远处的钟', d: '不知哪来的钟声，敲了七下。' },
+  { id: 'cat', t: '黑猫', d: '一只黑猫从墙头跳下去，没有声音。' },
+  { id: 'lost', t: '问路的人', d: '一个外地人问梧桐巷十三号怎么走。' },
+  { id: 'paper', t: '风里的纸', d: '一张纸贴在你鞋边，上面只有日期。' }
+];
