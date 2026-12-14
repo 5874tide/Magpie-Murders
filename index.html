@@ -44,6 +44,7 @@
         <button class="chip" data-act="mixer" title="音频混音 (U)">音频</button>
         <button class="chip" data-act="vault" title="存档与回放 (P)">存档</button>
         <button class="chip" data-act="ngplus" title="二周目 / 导演剪辑">二周目</button>
+        <button class="chip" data-act="workshop" title="案件工坊 (W)">工坊</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="settings" title="设置">⚙</button>
@@ -105,6 +106,10 @@
   <div class="ng-panel paper" id="ngBody"></div>
 </div>
 
+<div class="workshop" id="workshop" role="dialog" aria-modal="true" aria-label="案件工坊">
+  <div class="ws-panel paper" id="wsBody"></div>
+</div>
+
 <div class="whisper" id="whisper" aria-live="polite"></div>
 <div class="scare" id="scare" aria-hidden="true"></div>
 <div class="omen-fx" id="omenFx" aria-hidden="true"></div>
@@ -144,6 +149,7 @@
 <script src="assets/js/engine/audio.js"></script>
 <script src="assets/js/engine/save2.js"></script>
 <script src="assets/js/engine/ngplus.js"></script>
+<script src="assets/js/engine/workshop.js"></script>
 <script src="assets/js/puzzles.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/main.js"></script>

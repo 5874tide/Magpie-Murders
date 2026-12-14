@@ -124,9 +124,9 @@
     const picked = shuffle(CASE_DATA.suspects, rng).slice(0, N);
     const roomsPerm = ROOM_PERMS[Math.floor(rng() * ROOM_PERMS.length)];
     const timesPerm = TIME_PERMS[Math.floor(rng() * TIME_PERMS.length)];
-    const crimeRoom = Math.floor(rng() * N);
-    const crimeTime = Math.floor(rng() * N);
-    const culprit = roomsPerm.indexOf(crimeRoom);
+    const culprit = Math.floor(rng() * N);
+    const crimeRoom = roomsPerm[culprit];
+    const crimeTime = timesPerm[culprit];
 
     const suspects = picked.map(function (p, i) {
       return {

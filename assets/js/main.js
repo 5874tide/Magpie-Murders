@@ -36,6 +36,7 @@
       const mixer = document.getElementById('mixer');
       const vault = document.getElementById('vault');
       const ngplus = document.getElementById('ngplus');
+      const workshop = document.getElementById('workshop');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
@@ -47,8 +48,10 @@
       const mixOpen = mixer && mixer.classList.contains('open');
       const vaultOpen = vault && vault.classList.contains('open');
       const ngOpen = ngplus && ngplus.classList.contains('open');
+      const wsOpen = workshop && workshop.classList.contains('open');
       if (e.key === 'Escape') {
-        if (ngOpen) { UI.closeNGPlus(); }
+        if (wsOpen) { UI.closeWorkshop(); }
+        else if (ngOpen) { UI.closeNGPlus(); }
         else if (vaultOpen) { UI.closeVault(); }
         else if (mixOpen) { UI.closeMixer(); }
         else if (labOpen) { UI.closeLab(); }
@@ -80,6 +83,7 @@
       else if (k === 'u') { e.preventDefault(); mixOpen ? UI.closeMixer() : UI.openMixer(); }
       else if (k === 'p') { e.preventDefault(); vaultOpen ? UI.closeVault() : UI.openVault(); }
       else if (k === 'o') { e.preventDefault(); ngOpen ? UI.closeNGPlus() : UI.openNGPlus(); }
+      else if (k === 'w') { e.preventDefault(); wsOpen ? UI.closeWorkshop() : UI.openWorkshop(); }
       else if (k === ' ' && !isOpen) { UI.finishType(); }
     });
 

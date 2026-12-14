@@ -2796,6 +2796,203 @@ const UI = (function () {
       }).join('') + '</div>';
   }
 
+  /* ---------------- 案件工坊 ---------------- */
+  let wsCase = null, wsPlay = null, wsSel = null, wsPreview = null;
+
+  function openWorkshop() {
+    if (typeof WORKSHOP === 'undefined') { MG.toast('工坊模块未加载。'); return; }
+    if (!wsCase) {
+      const saved = WORKSHOP.list();
+      wsCase = saved[0] || WORKSHOP.fromCase(CASEGEN.generate(Date.now() & 0xffff));
+      wsCase = JSON.parse(JSON.stringify(wsCase));
+    }
+    renderWorkshop();
+    document.getElementById('workshop').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+  function closeWorkshop() {
+    document.getElementById('workshop').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function wsOpts(list, sel, vals) {
+    return list.map(function (v, i) {
+      const val = vals ? vals[i] : i;
+      return '<option value="' + val + '" ' + (String(sel) === String(val) ? 'selected' : '') + '>' + esc(v.n || v) + '</option>';
+    }).join('');
+  }
+
+  function renderWorkshop() {
+    const c = wsCase;
+    const D = CASE_DATA;
+    const base = '<div class="ws-basics">' +
+      '<label>案件名<input data-wsb="title" value="' + esc(c.title || '') + '"></label>' +
+      '<label>死者<input data-wsb="victim.n" value="' + esc(c.victim.n) + '"></label>' +
+      '<label>身份<input data-wsb="victim.role" value="' + esc(c.victim.role) + '"></label>' +
+      '<label>凶器<select data-wsb="weapon">' + wsOpts(D.weapons, c.weapon) + '</select></label>' +
+      '<label>动机<select data-wsb="motive">' + wsOpts(D.motives, c.motive) + '</select></label>' +
+      '<label>案发房间<select data-wsb="crimeRoom">' + wsOpts(D.rooms, c.crimeRoom) + '</select></label>' +
+      '<label>案发时间<select data-wsb="crimeTime">' + wsOpts(D.times, c.crimeTime) + '</select></label>' +
+      '<label>凶手<select data-wsb="culprit">' + c.suspects.map(function (s, i) {
+        return '<option value="' + i + '" ' + (c.culprit === i ? 'selected' : '') + '>' + esc(s.n) + '</option>';
+      }).join('') + '</select></label></div>';
+
+    const srows = c.suspects.map(function (s, i) {
+      return '<div class="ws-srow"><b>' + (i + 1) + '</b>' +
+        '<input data-wss="' + i + '" data-k="n" value="' + esc(s.n) + '" placeholder="名字">' +
+        '<input data-wss="' + i + '" data-k="role" value="' + esc(s.role) + '" placeholder="身份">' +
+        '<select data-wss="' + i + '" data-k="room">' + wsOpts(D.rooms, s.room) + '</select>' +
+        '<select data-wss="' + i + '" data-k="time">' + wsOpts(D.times, s.time) + '</select>' +
+        '<span class="ws-alibi">自称 ' + esc(D.rooms[s.claimRoom].n) + ' · ' + esc(D.times[s.claimTime]) + '</span></div>';
+    }).join('');
+
+    const crows = c.clues.map(function (cl, i) {
+      return '<div class="ws-crow"><b>' + (i + 1) + '</b>' +
+        '<select data-wsc="' + i + '" data-k="type">' + WORKSHOP.types.map(function (t) {
+          return '<option value="' + t.id + '" ' + (cl.type === t.id ? 'selected' : '') + '>' + t.t + '</option>';
+        }).join('') + '</select>' +
+        '<select data-wsc="' + i + '" data-k="s">' + c.suspects.map(function (s, j) {
+          return '<option value="' + j + '" ' + (cl.s === j ? 'selected' : '') + '>' + esc(s.n) + '</option>';
+        }).join('') + '</select>' +
+        '<select data-wsc="' + i + '" data-k="r">' + wsOpts(D.rooms, cl.r === undefined ? 0 : cl.r) + '</select>' +
+        '<select data-wsc="' + i + '" data-k="t">' + wsOpts(D.times, cl.t === undefined ? 0 : cl.t) + '</select>' +
+        '<input data-wsc="' + i + '" data-k="text" value="' + esc(cl.text || '') + '" placeholder="线索文本（可留空自动生成）">' +
+        '<button class="ws-del" data-wsdel="' + i + '">✕</button></div>';
+    }).join('');
+
+    const saved = WORKSHOP.list();
+    const savedHtml = saved.map(function (s) {
+      return '<button class="ws-saved-card" data-wsload="' + esc(s.id) + '"><b>' + esc(s.title) + '</b>' +
+        '<span>' + esc(s.victim.n) + ' · ' + esc(s.weapon) + '</span></button>';
+    }).join('') || '<span class="ws-muted">还没有保存的案件。</span>';
+
+    document.getElementById('wsBody').innerHTML =
+      '<div class="ws-head"><div><div class="cw-kicker">案 件 工 坊</div><h2>写 一 桩 自 己 的 案 子</h2>' +
+      '<p>六名嫌疑人、六个房间、六个时间。线索必须让凶手唯一。</p></div>' +
+      '<div class="ws-nav"><button class="btn tiny" id="wsGen">生成一桩</button>' +
+      '<button class="btn tiny ghost" id="wsNew">空白</button>' +
+      '<button class="close-x" id="wsClose">✕</button></div></div>' +
+      '<div class="ws-main"><div class="ws-left">' + base +
+      '<div class="ws-label">嫌疑人 · 房间 / 时间必须各用一次</div><div class="ws-suspects">' + srows + '</div>' +
+      '<div class="ws-label">线索 <button class="btn tiny ghost" id="wsAddClue">+ 加一条</button></div>' +
+      '<div class="ws-clues">' + crows + '</div>' +
+      '<div class="ws-msg" id="wsMsg"></div>' +
+      '<div class="ws-actions"><button class="btn gold" id="wsValidate">校 验</button>' +
+      '<button class="btn" id="wsSave">保 存 到 工 坊</button>' +
+      '<button class="btn ghost" id="wsPreview">试 玩</button>' +
+      '<button class="btn ghost" id="wsExport">导出 JSON</button>' +
+      '<button class="btn ghost" id="wsImportBtn">导入 JSON</button></div>' +
+      '<textarea id="wsJson" rows="5" placeholder="导出的案件 JSON 会出现在这里；也可以粘贴后点导入。" style="margin-top:8px"></textarea>' +
+      '<div class="ws-label">工坊案件</div><div class="ws-saved">' + savedHtml + '</div>' +
+      '</div><aside class="ws-right"><div class="ws-label">规则</div>' +
+      '<div class="ws-note">每个嫌疑人只有一个房间、一个时间；六个房间与六个时间各用一次。\n' +
+      '凶手必须正好在案发房间与案发时间。\n线索类型：直接房间/时间、排除、先后、凶器指纹、房间—时间。\n' +
+      '至少需要能推出唯一凶手，否则校验不通过。</div>' +
+      '<div class="ws-label">线索自动文本</div><div class="ws-hint">线索文本留空时，预览会按类型自动生成一句。</div></aside></div>';
+
+    document.getElementById('wsClose').onclick = closeWorkshop;
+    document.getElementById('wsNew').onclick = function () { wsCase = WORKSHOP.blank(); renderWorkshop(); };
+    document.getElementById('wsGen').onclick = function () { wsCase = WORKSHOP.fromCase(CASEGEN.generate(Date.now() & 0xffff)); renderWorkshop(); };
+    document.getElementById('wsAddClue').onclick = function () {
+      wsCase.clues.push({ type: 'room', s: 0, r: 0, t: 0, text: '' }); renderWorkshop();
+    };
+    document.getElementById('wsValidate').onclick = function () {
+      const r = WORKSHOP.validate(wsCase);
+      const m = document.getElementById('wsMsg');
+      m.className = 'ws-msg ' + (r.ok ? 'ok' : 'bad');
+      m.textContent = r.ok ? '校验通过：凶手唯一。' : r.errors.join(' / ');
+    };
+    document.getElementById('wsSave').onclick = function () {
+      const r = WORKSHOP.save(wsCase);
+      const m = document.getElementById('wsMsg');
+      m.className = 'ws-msg ' + (r.ok ? 'ok' : 'bad');
+      if (r.ok) { MG.unlockAch('workshop1'); m.textContent = '已保存到工坊。'; renderWorkshop(); }
+      else m.textContent = r.errors.join(' / ');
+    };
+    document.getElementById('wsPreview').onclick = function () {
+      const r = WORKSHOP.validate(wsCase);
+      if (!r.ok) { MG.toast(r.errors[0]); return; }
+      wsPreview = r.case; wsPlay = CASEPLAY.create(r.case); wsSel = null;
+      renderWorkshopPreview();
+    };
+    document.getElementById('wsExport').onclick = function () {
+      document.getElementById('wsJson').value = WORKSHOP.exportJSON(wsCase);
+      document.getElementById('wsJson').select();
+    };
+    document.getElementById('wsImportBtn').onclick = function () {
+      const r = WORKSHOP.importJSON(document.getElementById('wsJson').value);
+      if (r.ok) { wsCase = r.case; renderWorkshop(); MG.toast('案件已导入。'); }
+      else MG.toast(r.errors[0]);
+    };
+    MG.$$('[data-wsb]').forEach(function (el) {
+      el.oninput = el.onchange = function () {
+        const k = el.dataset.wsb, v = el.value;
+        if (k.indexOf('.') > 0) { const p = k.split('.'); wsCase[p[0]][p[1]] = v; }
+        else if (k === 'crimeRoom' || k === 'crimeTime' || k === 'culprit') wsCase[k] = +v;
+        else wsCase[k] = v;
+      };
+    });
+    MG.$$('[data-wss]').forEach(function (el) {
+      el.oninput = el.onchange = function () {
+        const i = +el.dataset.wss, k = el.dataset.k;
+        wsCase.suspects[i][k] = (k === 'room' || k === 'time') ? +el.value : el.value;
+        wsCase.suspects[i].claimRoom = wsCase.suspects[i].room;
+        wsCase.suspects[i].claimTime = wsCase.suspects[i].time;
+      };
+    });
+    MG.$$('[data-wsc]').forEach(function (el) {
+      el.oninput = el.onchange = function () {
+        const i = +el.dataset.wsc, k = el.dataset.k;
+        const v = (k === 's' || k === 'r' || k === 't' || k === 'a' || k === 'b') ? +el.value : el.value;
+        wsCase.clues[i][k] = v;
+      };
+    });
+    MG.$$('[data-wsdel]').forEach(function (b) {
+      b.onclick = function () { wsCase.clues.splice(+b.dataset.wsdel, 1); renderWorkshop(); };
+    });
+    MG.$$('[data-wsload]').forEach(function (b) {
+      b.onclick = function () {
+        const s = WORKSHOP.list().filter(function (x) { return x.id === b.dataset.wsload; })[0];
+        if (s) { wsCase = JSON.parse(JSON.stringify(s)); renderWorkshop(); }
+      };
+    });
+  }
+
+  function renderWorkshopPreview() {
+    if (!wsPreview) return;
+    const c = wsPreview;
+    const el = document.createElement('div');
+    el.className = 'ws-preview';
+    el.innerHTML = '<div class="ws-preview-card"><div class="cw-kicker">工 坊 · 试 玩</div>' +
+      '<h2>' + esc(c.victim.n) + ' 之 死</h2>' +
+      '<p class="ws-pmeta">' + esc(CASE_DATA.rooms[c.crimeRoom].n) + ' · ' + esc(CASE_DATA.times[c.crimeTime]) + ' · ' + esc(c.weapon) + '</p>' +
+      '<div class="ws-pclues">' + c.clues.map(function (cl, i) {
+        return '<div><b>' + (i + 1) + '</b>' + esc(cl.text || WORKSHOP.clueText(c, cl)) + '</div>';
+      }).join('') + '</div>' +
+      '<div class="ws-psuspects">' + c.suspects.map(function (s, i) {
+        return '<button data-wsacc="' + i + '" class="' + (wsSel === i ? 'sel' : '') + '">' + esc(s.n) + '<span>' + esc(s.role) + '</span></button>';
+      }).join('') + '</div>' +
+      '<div class="ws-msg" id="wsPmsg"></div>' +
+      '<div class="actions"><button class="btn gold" id="wsAccuse">指 认</button>' +
+      '<button class="btn ghost" id="wsBack">返 回 编 辑</button></div></div>';
+    document.getElementById('wsBody').appendChild(el);
+    MG.$$('[data-wsacc]').forEach(function (b) {
+      b.onclick = function () {
+        wsSel = +b.dataset.wsacc;
+        MG.$$('[data-wsacc]').forEach(function (x) { x.classList.toggle('sel', x === b); });
+      };
+    });
+    document.getElementById('wsBack').onclick = function () { el.remove(); };
+    document.getElementById('wsAccuse').onclick = function () {
+      if (wsSel === null) { MG.toast('先选一个嫌疑人。'); return; }
+      const r = wsPlay.accuse(wsSel);
+      const m = document.getElementById('wsPmsg');
+      m.className = 'ws-msg ' + (r.solved ? 'ok' : 'bad');
+      m.textContent = r.text + (r.solved ? ' 凶手就是 ' + c.suspects[c.culprit].n + '。' : '');
+    };
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -2854,7 +3051,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.17 · 41 节 · 45 场景 · 94 条线索 · 58 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.18 · 41 节 · 45 场景 · 94 条线索 · 59 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -2941,7 +3138,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.17') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.18') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -2972,7 +3169,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -3031,6 +3228,7 @@ const UI = (function () {
         else if (a === 'mixer') openMixer();
         else if (a === 'vault') openVault();
         else if (a === 'ngplus') openNGPlus();
+        else if (a === 'workshop') openWorkshop();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -3058,6 +3256,8 @@ const UI = (function () {
     if (vault) vault.onclick = function (e) { if (e.target === vault) closeVault(); };
     const ng = document.getElementById('ngplus');
     if (ng) ng.onclick = function (e) { if (e.target === ng) closeNGPlus(); };
+    const ws = document.getElementById('workshop');
+    if (ws) ws.onclick = function (e) { if (e.target === ws) closeWorkshop(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -3108,6 +3308,8 @@ const UI = (function () {
     closeVault: closeVault,
     openNGPlus: openNGPlus,
     closeNGPlus: closeNGPlus,
+    openWorkshop: openWorkshop,
+    closeWorkshop: closeWorkshop,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,
