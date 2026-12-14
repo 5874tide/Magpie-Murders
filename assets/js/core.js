@@ -88,6 +88,9 @@ window.MG = (function () {
     floorplan: true,
     mapview: 'plan',
     score: true,
+    fontScale: 100,
+    contrast: false,
+    gamepad: true,
     horrorFx: true,
     dynamic: true,
     omens: true

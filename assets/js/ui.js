@@ -2993,6 +2993,75 @@ const UI = (function () {
     };
   }
 
+  /* ---------------- 快捷键 / 无障碍 ---------------- */
+  let helpOpen = false;
+
+  function openHelp() {
+    helpOpen = true;
+    renderHelp();
+    document.getElementById('help').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    if (window.A11Y) A11Y.announce('快捷键与无障碍设置已打开');
+    MG.AUD.sfx('page');
+  }
+  function closeHelp() {
+    helpOpen = false;
+    document.getElementById('help').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function renderHelp() {
+    const s = MG.settings;
+    const audit = window.A11Y ? A11Y.audit() : { buttons: 0, issues: [], score: 0 };
+    const keys = [
+      ['M', '地图'], ['C', '线索'], ['I', '证物'], ['D', '推演'], ['G', '画册'],
+      ['T', '对话'], ['L', '回顾'], ['H', '夜巡'], ['Y', '全案红线'], ['K', '档案'],
+      ['J', '对质'], ['B', '读书会'], ['V', '法证'], ['U', '混音'], ['P', '存档'],
+      ['O', '二周目'], ['W', '工坊'], ['Esc', '关闭当前面板'], ['空格', '跳过打字']
+    ];
+    document.getElementById('helpBody').innerHTML =
+      '<div class="help-head"><div><div class="cw-kicker">操 作 与 无 障 碍</div><h2>快 捷 键</h2>' +
+      '<p>键盘、屏幕阅读器、手柄都可以玩。所有面板支持 Tab 循环与 Esc 关闭。</p></div>' +
+      '<button class="close-x" id="helpClose">✕</button></div>' +
+      '<div class="help-body"><div class="help-keys">' + keys.map(function (k) {
+        return '<div><kbd>' + k[0] + '</kbd><span>' + k[1] + '</span></div>';
+      }).join('') + '</div>' +
+      '<div class="help-side"><div class="ws-label">显示</div>' +
+      '<div class="help-row"><span>字号</span><button class="btn tiny" id="a11yFontDown">A−</button>' +
+      '<b>' + (s.fontScale || 100) + '%</b><button class="btn tiny" id="a11yFontUp">A＋</button></div>' +
+      '<div class="help-row"><span>高对比</span><button class="btn tiny ' + (s.contrast ? 'gold' : 'ghost') + '" id="a11yContrast">' + (s.contrast ? '开' : '关') + '</button></div>' +
+      '<div class="help-row"><span>减少动画</span><button class="btn tiny ' + (s.reduceMotion ? 'gold' : 'ghost') + '" id="a11yReduce">' + (s.reduceMotion ? '开' : '关') + '</button></div>' +
+      '<div class="help-row"><span>手柄</span><button class="btn tiny ' + (s.gamepad !== false ? 'gold' : 'ghost') + '" id="a11yPad">' + (s.gamepad !== false ? '开' : '关') + '</button></div>' +
+      '<div class="ws-label">自检</div><div class="help-audit"><b>' + audit.score + '</b><span>可访问性评分</span>' +
+      '<em>' + (audit.issues.length ? audit.issues.slice(0, 4).join(' / ') : '未发现明显问题') + '</em></div>' +
+      '<div class="ws-label">手柄映射</div><div class="help-padmap">A 确认 · B 返回 · X 对话 · Y 地图 · 十字键移动焦点 · Start 设置</div>' +
+      '</div></div>';
+    document.getElementById('helpClose').onclick = closeHelp;
+    const setFont = function (v) {
+      const n = A11Y.setFont(v);
+      MG.setSetting('fontScale', n);
+      renderHelp();
+    };
+    document.getElementById('a11yFontDown').onclick = function () { setFont((MG.settings.fontScale || 100) - 5); };
+    document.getElementById('a11yFontUp').onclick = function () { setFont((MG.settings.fontScale || 100) + 5); };
+    document.getElementById('a11yContrast').onclick = function () {
+      MG.setSetting('contrast', !MG.settings.contrast);
+      A11Y.setContrast(MG.settings.contrast);
+      renderHelp();
+    };
+    document.getElementById('a11yReduce').onclick = function () {
+      MG.setSetting('reduceMotion', !MG.settings.reduceMotion);
+      MG.applySettings();
+      A11Y.setReduce(MG.settings.reduceMotion);
+      renderHelp();
+    };
+    document.getElementById('a11yPad').onclick = function () {
+      MG.setSetting('gamepad', MG.settings.gamepad === false);
+      if (window.GAMEPAD) GAMEPAD.setEnabled(MG.settings.gamepad !== false);
+      renderHelp();
+    };
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -3051,7 +3120,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.18 · 41 节 · 45 场景 · 94 条线索 · 59 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.19 · 41 节 · 45 场景 · 94 条线索 · 59 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -3138,7 +3207,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.18') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.19') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -3169,7 +3238,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -3206,6 +3275,13 @@ const UI = (function () {
 
   function bindTopbar() {
     if (window.AUDIO) AUDIO.setEnabled(MG.settings.score !== false);
+    if (window.A11Y) {
+      A11Y.init();
+      A11Y.setFont(MG.settings.fontScale || 100);
+      A11Y.setContrast(!!MG.settings.contrast);
+      A11Y.setReduce(!!MG.settings.reduceMotion);
+    }
+    if (window.GAMEPAD) GAMEPAD.setEnabled(MG.settings.gamepad !== false);
     MG.$$('[data-act]').forEach(function (b) {
       b.onclick = function () {
         const a = b.dataset.act;
@@ -3229,6 +3305,7 @@ const UI = (function () {
         else if (a === 'vault') openVault();
         else if (a === 'ngplus') openNGPlus();
         else if (a === 'workshop') openWorkshop();
+        else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -3258,6 +3335,8 @@ const UI = (function () {
     if (ng) ng.onclick = function (e) { if (e.target === ng) closeNGPlus(); };
     const ws = document.getElementById('workshop');
     if (ws) ws.onclick = function (e) { if (e.target === ws) closeWorkshop(); };
+    const help = document.getElementById('help');
+    if (help) help.onclick = function (e) { if (e.target === help) closeHelp(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -3310,6 +3389,8 @@ const UI = (function () {
     closeNGPlus: closeNGPlus,
     openWorkshop: openWorkshop,
     closeWorkshop: closeWorkshop,
+    openHelp: openHelp,
+    closeHelp: closeHelp,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,

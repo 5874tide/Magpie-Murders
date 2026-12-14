@@ -37,6 +37,7 @@
       const vault = document.getElementById('vault');
       const ngplus = document.getElementById('ngplus');
       const workshop = document.getElementById('workshop');
+      const help = document.getElementById('help');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
@@ -49,8 +50,10 @@
       const vaultOpen = vault && vault.classList.contains('open');
       const ngOpen = ngplus && ngplus.classList.contains('open');
       const wsOpen = workshop && workshop.classList.contains('open');
+      const helpOpen = help && help.classList.contains('open');
       if (e.key === 'Escape') {
-        if (wsOpen) { UI.closeWorkshop(); }
+        if (helpOpen) { UI.closeHelp(); }
+        else if (wsOpen) { UI.closeWorkshop(); }
         else if (ngOpen) { UI.closeNGPlus(); }
         else if (vaultOpen) { UI.closeVault(); }
         else if (mixOpen) { UI.closeMixer(); }
@@ -65,6 +68,7 @@
         else if (MG.state.screen === 'scene') { MG.gotoMap(MG.state.map); }
         return;
       }
+      if (e.key === '?' || e.key === 'F1') { e.preventDefault(); helpOpen ? UI.closeHelp() : UI.openHelp(); return; }
       if (MG.state.screen === 'title') return;
       const k = e.key.toLowerCase();
       if (k === 'm') { e.preventDefault(); isOpen ? UI.closeDrawer() : UI.openMapSelect(); }
