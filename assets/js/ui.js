@@ -1945,6 +1945,181 @@ const UI = (function () {
     MG.AUD.sfx('heart');
   }
 
+  /* ---------------- 全档案检索 + 人物关系 ---------------- */
+  let arTab = 'search', arQuery = '', arType = 'all', arGraph = null, arSelected = null;
+
+  function openArchive(tab) {
+    arTab = tab || 'search';
+    arQuery = '';
+    arType = 'all';
+    arSelected = null;
+    renderArchive();
+    document.getElementById('archive').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+    setTimeout(function () { const i = document.getElementById('arSearch'); if (i) i.focus(); }, 40);
+  }
+
+  function closeArchive() {
+    if (arGraph) { arGraph.destroy(); arGraph = null; }
+    const el = document.getElementById('archive');
+    if (el) el.classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function visibleRelations() {
+    const ns = (typeof RELATION_NODES !== 'undefined' ? RELATION_NODES : []).filter(function (n) {
+      return MG.needOk(n.need || {});
+    });
+    const ids = {};
+    ns.forEach(function (n) { ids[n.id] = 1; });
+    const es = (typeof RELATIONS !== 'undefined' ? RELATIONS : []).filter(function (e) {
+      return ids[e.a] && ids[e.b] && MG.needOk(e.need || {});
+    });
+    return { nodes: ns, edges: es };
+  }
+
+  function renderArchive() {
+    if (arGraph) { arGraph.destroy(); arGraph = null; }
+    const rel = visibleRelations();
+    const tabs = '<button class="ar-tab ' + (arTab === 'search' ? 'on' : '') + '" data-artab="search">检 索</button>' +
+      '<button class="ar-tab ' + (arTab === 'graph' ? 'on' : '') + '" data-artab="graph">关 系 图 谱</button>';
+    const head = '<div class="ar-head"><div><div class="cw-kicker">青 梧 档 案 局</div>' +
+      '<h2>' + (arTab === 'search' ? '全 档 案 检 索' : '人 物 关 系 图 谱') + '</h2>' +
+      '<p>' + (arTab === 'search'
+        ? '线索、证物、章节、场景、对话、人物、时间轴，全在一处。支持 "原句"、人物:、年份:、-排除。'
+        : '显示已解锁的人物与关系。拖动节点、滚轮缩放、点击看档案。') + '</p></div>' +
+      '<div class="ar-tabs">' + tabs + '</div><button class="close-x" id="arClose" aria-label="关闭档案">✕</button></div>';
+
+    let body = '';
+    if (arTab === 'search') {
+      const types = [['all', '全部'], ['clue', '线索'], ['chapter', '章节'], ['scene', '场景'],
+        ['dialogue', '对话'], ['char', '人物'], ['timeline', '时间轴'], ['item', '证物']];
+      const chips = types.map(function (t) {
+        return '<button class="ar-chip ' + (arType === t[0] ? 'on' : '') + '" data-artype="' + t[0] + '">' + t[1] + '</button>';
+      }).join('');
+      body = '<div class="ar-searchbar"><span class="ar-ico">⌕</span>' +
+        '<input id="arSearch" class="ar-input" type="search" autocomplete="off" spellcheck="false" ' +
+        'placeholder="搜一个人、一条线索、一句话…" value="' + esc(arQuery) + '">' +
+        '<button class="ar-clear" id="arClear" title="清空">✕</button></div>' +
+        '<div class="ar-filters">' + chips + '</div>' +
+        '<div class="ar-results" id="arResults"></div>';
+    } else {
+      body = '<div class="ar-graphwrap"><div class="ar-graph-host"><canvas id="arGraph"></canvas>' +
+        '<div class="ar-legend">' +
+        ['血缘', '旧识', '共谋', '债', '谎言', '调查'].map(function (t) {
+          return '<span><i style="background:' + (GRAPH.colors[t] || '#888') + '"></i>' + t + '</span>';
+        }).join('') + '</div>' +
+        '<div class="ar-gcount">' + rel.nodes.length + ' 人 · ' + rel.edges.length + ' 条关系</div>' +
+        '<div class="ar-gtools"><button id="arReset">复 位</button></div></div>' +
+        '<aside class="ar-side" id="arSide"><div class="ar-side-empty">点击一个人物，查看他与别人的关系。</div></aside></div>';
+    }
+
+    document.getElementById('arBody').innerHTML = head + body;
+    document.getElementById('arClose').onclick = closeArchive;
+    MG.$$('[data-artab]').forEach(function (b) {
+      b.onclick = function () { arTab = b.dataset.artab; renderArchive(); };
+    });
+
+    if (arTab === 'search') {
+      const input = document.getElementById('arSearch');
+      input.oninput = function () { arQuery = input.value; renderArchiveResults(); };
+      document.getElementById('arClear').onclick = function () {
+        arQuery = ''; input.value = ''; renderArchiveResults(); input.focus();
+      };
+      MG.$$('[data-artype]').forEach(function (b) {
+        b.onclick = function () { arType = b.dataset.artype; renderArchive(); };
+      });
+      renderArchiveResults();
+    } else {
+      const cv = document.getElementById('arGraph');
+      arGraph = GRAPH.mount(cv, {
+        nodes: rel.nodes, edges: rel.edges, reduceMotion: MG.settings.reduceMotion,
+        onSelect: function (id) { showRelCard(id); }
+      });
+      const reset = document.getElementById('arReset');
+      if (reset) reset.onclick = function () { if (arGraph) arGraph.reset(); };
+      if (arSelected) showRelCard(arSelected);
+    }
+  }
+
+  function renderArchiveResults() {
+    const host = document.getElementById('arResults');
+    if (!host || typeof ARCHIVE === 'undefined') return;
+    if (!arQuery.trim()) {
+      const st = ARCHIVE.stats();
+      const order = ['clue', 'chapter', 'scene', 'dialogue', 'char', 'timeline', 'item'];
+      host.innerHTML = '<div class="ar-empty"><b>从哪一页开始？</b>' +
+        '<p>输入关键词，或试试：<button class="ar-ex" data-ex="217">217</button>' +
+        '<button class="ar-ex" data-ex="人物:岳鸣山">人物:岳鸣山</button>' +
+        '<button class="ar-ex" data-ex="年份:1984">年份:1984</button>' +
+        '<button class="ar-ex" data-ex="&quot;最后一页&quot;">"最后一页"</button></p>' +
+        '<div class="ar-stats">' + order.filter(function (t) { return st[t]; }).map(function (t) {
+          return '<span><b>' + st[t] + '</b>' + (ARCHIVE.types[t] || t) + '</span>';
+        }).join('') + '</div></div>';
+      MG.$$('.ar-ex').forEach(function (b) {
+        b.onclick = function () {
+          arQuery = b.dataset.ex; const i = document.getElementById('arSearch'); if (i) { i.value = arQuery; i.focus(); }
+          renderArchiveResults();
+        };
+      });
+      return;
+    }
+    const rows = ARCHIVE.query(arQuery, { type: arType, needOk: MG.needOk, limit: 50 });
+    if (!rows.length) {
+      host.innerHTML = '<div class="ar-empty"><b>没有找到。</b><p>试试更短的词，或去掉类型筛选。</p></div>';
+      return;
+    }
+    host.innerHTML = '<div class="ar-count">' + rows.length + ' 条结果</div>' +
+      rows.map(function (d, i) {
+        return '<button class="ar-row" data-ari="' + i + '">' +
+          '<span class="ar-type t-' + d.type + '">' + (ARCHIVE.types[d.type] || d.type) + '</span>' +
+          '<span class="ar-main"><b>' + ARCHIVE.highlight(d.title, arQuery) + '</b>' +
+          '<span class="ar-snip">' + ARCHIVE.snippet(d, arQuery, 100) + '</span></span>' +
+          '<span class="ar-go">→</span></button>';
+      }).join('');
+    MG.$$('.ar-row').forEach(function (b) {
+      b.onclick = function () { openArchiveItem(rows[+b.dataset.ari]); };
+    });
+  }
+
+  function openArchiveItem(doc) {
+    if (!doc) return;
+    closeArchive();
+    const r = doc.ref || {};
+    try {
+      if (r.type === 'clue') { openClues(); MG.toast('已翻到线索：' + doc.title); }
+      else if (r.type === 'item') { openItems(); MG.toast('已翻到证物：' + doc.title); }
+      else if (r.type === 'chapter') {
+        if ((r.index || 0) > (MG.state.maxChapter || 0)) { MG.toast('这一节还没读到。'); return; }
+        MG.gotoChapter(r.index);
+      } else if (r.type === 'scene') {
+        if (!MG.flag((MAPS[r.kind] || {}).flag)) { MG.toast('这张地图还没打开。'); return; }
+        MG.gotoScene(r.kind, r.id);
+      } else if (r.type === 'dialogue') { openChat(r.who); }
+      else if (r.type === 'char') { openChars(); MG.toast('已翻到人物：' + doc.title); }
+      else if (r.type === 'timeline') { openCaseWall(); }
+    } catch (e) { MG.toast('这条档案暂时打不开。'); }
+  }
+
+  function showRelCard(id) {
+    arSelected = id;
+    const side = document.getElementById('arSide');
+    if (!side) return;
+    const n = (typeof RELATION_NODES !== 'undefined' ? RELATION_NODES : []).filter(function (x) { return x.id === id; })[0];
+    if (!n) return;
+    const rel = visibleRelations();
+    const list = rel.edges.filter(function (e) { return e.a === id || e.b === id; }).map(function (e) {
+      const other = rel.nodes.filter(function (x) { return x.id === (e.a === id ? e.b : e.a); })[0];
+      return '<div class="ar-rel"><i style="background:' + (GRAPH.colors[e.type] || '#888') + '"></i>' +
+        '<b>' + esc(other ? other.n : '?') + '</b><span>' + esc(e.type) + ' · ' + esc(e.label || '') + '</span></div>';
+    }).join('') || '<div class="ar-side-empty">还没有可显示的关系。</div>';
+    side.innerHTML = '<div class="ar-person"><div class="ar-avatar" style="border-color:' +
+      ((GRAPH && GRAPH.colors && GRAPH.colors[n.g]) || '#c8a25a') + '">' + esc((n.n || '?').slice(0, 1)) + '</div>' +
+      '<div><b>' + esc(n.n) + '</b><span>' + esc(n.g) + ' · ' + esc(n.role || '') + '</span></div></div>' +
+      '<div class="ar-rel-list">' + list + '</div>';
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -2002,7 +2177,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.10 · 41 节 · 45 场景 · 94 条线索 · 50 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.11 · 41 节 · 45 场景 · 94 条线索 · 50 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -2088,7 +2263,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.10') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.11') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -2119,7 +2294,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -2170,6 +2345,7 @@ const UI = (function () {
         else if (a === 'ends') openEnds();
         else if (a === 'omens') openOmens();
         else if (a === 'casewall') openCaseWall();
+        else if (a === 'archive') openArchive();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -2183,6 +2359,8 @@ const UI = (function () {
     if (c) c.onclick = function (e) { if (e.target === c) closeChat(); };
     const cw = document.getElementById('casewall');
     if (cw) cw.onclick = function (e) { if (e.target === cw) closeCaseWall(); };
+    const ar = document.getElementById('archive');
+    if (ar) ar.onclick = function (e) { if (e.target === ar) closeArchive(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -2219,6 +2397,8 @@ const UI = (function () {
     openOmens: openOmens,
     openCaseWall: openCaseWall,
     closeCaseWall: closeCaseWall,
+    openArchive: openArchive,
+    closeArchive: closeArchive,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,

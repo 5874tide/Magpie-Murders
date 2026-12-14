@@ -30,6 +30,7 @@
         <button class="chip" data-act="items" title="证物 (I)">证物<span class="badge" id="badgeItems">0</span></button>
         <button class="chip" data-act="deduce" title="推演 (D)">推演<span class="badge" id="badgeDeduce">0</span></button>
         <button class="chip" data-act="chars" title="人物">人物</button>
+        <button class="chip" data-act="archive" title="全档案检索 (K)">档案</button>
         <button class="chip" data-act="chat" title="随时对话 (T)">对话<span class="badge" id="badgeChat">0</span></button>
         <button class="chip" data-act="map" title="地图 (M)">地图</button>
         <button class="chip" data-act="chapters" title="章节">章节</button>
@@ -70,6 +71,10 @@
   <div class="cw-panel paper" id="cwBody"></div>
 </div>
 
+<div class="archive" id="archive" role="dialog" aria-modal="true" aria-label="全档案检索">
+  <div class="ar-panel paper" id="arBody"></div>
+</div>
+
 <div class="whisper" id="whisper" aria-live="polite"></div>
 <div class="scare" id="scare" aria-hidden="true"></div>
 <div class="omen-fx" id="omenFx" aria-hidden="true"></div>
@@ -95,7 +100,10 @@
 <script src="assets/js/data/companions.js"></script>
 <script src="assets/js/data/omens.js"></script>
 <script src="assets/js/data/timeline.js"></script>
+<script src="assets/js/data/relations.js"></script>
 <script src="assets/js/engine/iso.js"></script>
+<script src="assets/js/engine/archive.js"></script>
+<script src="assets/js/engine/graph.js"></script>
 <script src="assets/js/puzzles.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/main.js"></script>
