@@ -86,6 +86,7 @@ window.MG = (function () {
     reduceMotion: false,
     art: true,
     floorplan: true,
+    mapview: 'plan',
     horrorFx: true,
     dynamic: true,
     omens: true

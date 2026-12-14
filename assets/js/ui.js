@@ -40,6 +40,8 @@ const UI = (function () {
     ]
   };
 
+  let isoView = null;
+
   /* 专属场景插画：没有的就继续裁地图 */
   const SCENE_ART = {
     'book:hall2': 'assets/img/hall.jpg',
@@ -598,7 +600,9 @@ const UI = (function () {
     MG.setTheme(map.theme);
     const scenes = SCENES[kind];
     const ids = Object.keys(scenes);
-    const floor = MG.settings.floorplan !== false;
+    const view = MG.settings.mapview || (MG.settings.floorplan === false ? 'oil' : 'plan');
+    const floor = view === 'plan';
+    const isIso = view === 'iso';
     const done = ids.filter(function (id) { return MG.sceneDone(kind, id); }).length;
     const rooms = ids.map(function (id, idx) {
       const sc = scenes[id];
@@ -623,32 +627,47 @@ const UI = (function () {
       return '<button class="maptab ' + (k === kind ? 'on' : '') + (unlocked ? '' : ' locked') + '" data-map="' + k + '" ' +
         (unlocked ? '' : 'disabled') + '>' + esc(m.name) + '<span class="cnt">' + got + '/' + total + '</span></button>';
     }).join('');
+    const modeBtns = [['plan', '平 面 图'], ['iso', '等 距 现 场'], ['oil', '油 画']].map(function (v) {
+      return '<button class="map-modebtn ' + (view === v[0] ? 'on' : '') + '" data-view="' + v[0] + '">' + v[1] + '</button>';
+    }).join('');
+    const isoRooms = ids.map(function (id) {
+      const sc = scenes[id];
+      return { id: id, name: sc.name, x: sc.x, y: sc.y, w: sc.w, h: sc.h, person: !!sc.person, locked: roomLocked(kind, id, sc), done: MG.sceneDone(kind, id) };
+    });
 
     document.getElementById('main').innerHTML =
       '<div class="paper map-view">' +
-      (!floor && MG.settings.art && map.art
+      (view === 'oil' && MG.settings.art && map.art
         ? '<div class="map-art"><img src="' + esc(map.art) + '" alt="" onerror="this.parentNode.classList.add(\'noimg\')"></div>'
-        : (!floor ? '<div class="map-art off"><span>插画已关闭</span><button class="btn tiny ghost" id="mapArtOn">打开插画</button></div>' : '')) +
+        : (view === 'oil' ? '<div class="map-art off"><span>插画已关闭</span><button class="btn tiny ghost" id="mapArtOn">打开插画</button></div>' : '')) +
       '<div class="kicker">' + esc(map.layer) + ' —— <button class="backlink" id="mapBack">回到正文章</button>' +
-      '<button class="map-mode" id="mapMode">' + (floor ? '油 画 视 图' : '平 面 图') + '</button></div>' +
+      '<span class="map-modes">' + modeBtns + '</span></div>' +
       '<h2>' + esc(map.title) + '</h2>' +
       '<p style="font-size:14px;line-height:2;color:var(--ink-soft);max-width:640px">' + esc(map.intro) + '</p>' +
       '<div class="maptabs">' + tabs + '</div>' +
-      '<div class="mapwrap"><div class="map ' + (floor ? 'floorplan' : '') + '">' +
-      (floor ? floorPlanSvg(kind, map, scenes, ids) : '') + rooms + '</div></div>' +
+      '<div class="mapwrap"><div class="map ' + (floor ? 'floorplan' : (isIso ? 'isoview' : '')) + '">' +
+      (floor ? floorPlanSvg(kind, map, scenes, ids) : '') +
+      (isIso ? '<div class="iso-host"><canvas id="isoCanvas" class="iso-canvas"></canvas>' +
+        '<div class="iso-tools"><button data-iso="in" title="放大">＋</button><button data-iso="out" title="缩小">－</button>' +
+        '<button data-iso="rot" title="旋转 90°">⟲</button><button data-iso="reset" title="复位">⌂</button></div>' +
+        '<div class="iso-tip">拖动平移 · 滚轮 / 双指缩放 · 点击房间进入</div></div>' : '') +
+      (isIso ? '' : rooms) + '</div></div>' +
       '<div class="map-legend"><span><i>已勘查</i> = 到过这里</span><span><i>⚿</i> = 需要钥匙或读得更远</span><span><i>·</i> 红点 = 有人可以盘问</span></div>' +
       '<div class="map-progress"><span>勘查进度 ' + done + ' / ' + ids.length + '</span><div class="bar"><i style="width:' + (ids.length ? Math.round(done / ids.length * 100) : 0) + '%"></i></div></div>' +
       (MG.hasClue('lastchap') ? '<div class="actions" style="margin-top:22px"><button class="btn gold" id="btnAccuseMap">写 下 结 论</button>' +
         (MG.hasClue('recording') ? '<span style="font-size:11.5px;color:var(--ok);letter-spacing:1px">录音带在手</span>' : '') + '</div>' : '') +
       '</div>';
 
+    if (isoView) { isoView.destroy(); isoView = null; }
     document.getElementById('mapBack').onclick = function () { MG.go('chapter'); };
-    const mm = document.getElementById('mapMode');
-    if (mm) mm.onclick = function () {
-      MG.setSetting('floorplan', !floor);
-      renderMap(kind);
-      MG.toast(floor ? '已切换到油画视图。' : '已切换到平面图。');
-    };
+    MG.$$('.map-modebtn').forEach(function (b) {
+      b.onclick = function () {
+        MG.setSetting('mapview', b.dataset.view);
+        MG.setSetting('floorplan', b.dataset.view === 'plan');
+        renderMap(kind);
+        MG.toast(b.dataset.view === 'iso' ? '已切换到等距现场。' : (b.dataset.view === 'oil' ? '已切换到油画视图。' : '已切换到平面图。'));
+      };
+    });
     const mao = document.getElementById('mapArtOn');
     if (mao) mao.onclick = function () {
       MG.setSetting('art', true);
@@ -663,21 +682,43 @@ const UI = (function () {
         MG.go('map', { map: b.dataset.map });
       };
     });
+
+    const enterRoom = function (id) {
+      const sc = scenes[id];
+      if (!sc) return;
+      if (roomLocked(kind, id, sc)) {
+        MG.toast(sc.lockText || '这里还进不去。');
+        MG.AUD.sfx('bad');
+        return;
+      }
+      MG.AUD.sfx('page');
+      MG.gotoScene(kind, id);
+    };
+
     MG.$$('.room').forEach(function (r) {
-      const go = function () {
-        const id = r.dataset.id;
-        const sc = scenes[id];
-        if (roomLocked(kind, id, sc)) {
-          MG.toast(sc.lockText || '这里还进不去。');
-          MG.AUD.sfx('bad');
-          return;
-        }
-        MG.AUD.sfx('page');
-        MG.gotoScene(kind, id);
-      };
-      r.onclick = go;
-      r.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+      r.onclick = function () { enterRoom(r.dataset.id); };
+      r.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); enterRoom(r.dataset.id); } };
     });
+
+    if (isIso && window.ISO) {
+      const cv = document.getElementById('isoCanvas');
+      isoView = ISO.mount(cv, {
+        rooms: isoRooms,
+        theme: map.theme,
+        reduceMotion: MG.settings.reduceMotion,
+        onSelect: enterRoom
+      });
+      MG.$$('.iso-tools [data-iso]').forEach(function (b) {
+        b.onclick = function () {
+          if (!isoView) return;
+          if (b.dataset.iso === 'in') isoView.zoomIn();
+          else if (b.dataset.iso === 'out') isoView.zoomOut();
+          else if (b.dataset.iso === 'rot') isoView.rotate();
+          else isoView.reset();
+          MG.AUD.sfx('click');
+        };
+      });
+    }
     const acc = document.getElementById('btnAccuseMap');
     if (acc) acc.onclick = function () { MG.AUD.sfx('whoosh'); MG.go('ending', { accused: 'pending', ended: null }); };
   }
@@ -1954,7 +1995,6 @@ const UI = (function () {
       '<div class="setrow"><div><div class="st">环境音</div><div class="ss">雨声、低鸣与偶尔的喜鹊。全部由浏览器实时合成。</div></div><div class="sc">' + sw('ambience', s.ambience) + '</div></div>' +
       '<div class="setrow"><div><div class="st">页边批注</div><div class="ss">显示岳鸣山写在稿纸边上的字。</div></div><div class="sc">' + sw('annotations', s.annotations) + '</div></div>' +
       '<div class="setrow"><div><div class="st">油画插画</div><div class="ss">章节/地图横幅，以及宽屏两侧的挂画。</div></div><div class="sc">' + sw('art', s.art) + '</div></div>' +
-      '<div class="setrow"><div><div class="st">地图平面图</div><div class="ss">默认显示建筑平面图；关闭后地图改用油画横幅。</div></div><div class="sc">' + sw('floorplan', s.floorplan !== false) + '</div></div>' +
       '<div class="setrow"><div><div class="st">恐怖特效</div><div class="ss">低语、闪帧与心跳。心脏不适者建议关闭。</div></div><div class="sc">' + sw('horrorFx', s.horrorFx) + '</div></div>' +
       '<div class="setrow"><div><div class="st">动态演出</div><div class="ss">天气、缓慢推镜、视差与烛光。关闭后画面静止。</div></div><div class="sc">' + sw('dynamic', s.dynamic) + '</div></div>' +
       '<div class="setrow"><div><div class="st">夜巡事件</div><div class="ss">读书时随机出现的七种征兆。集齐可解锁「七声入耳」。</div></div><div class="sc">' + sw('omens', s.omens) + '</div></div>' +
@@ -1962,7 +2002,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.9.1 · 41 节 · 45 场景 · 94 条线索 · 50 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.10 · 41 节 · 45 场景 · 94 条线索 · 50 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -1974,7 +2014,6 @@ const UI = (function () {
         if (k === 'ambience') { MG.AUD.setTheme(document.body.dataset.theme); if (MG.settings.ambience) MG.AUD.unlock(); }
         if (k === 'reduceMotion') { MG.applySettings(); if (MG.settings.reduceMotion) MG.stopHaunt(); else MG.scheduleHaunt(); }
         if (k === 'art') { updateSideArt(); }
-        if (k === 'floorplan' && MG.state.screen === 'map') { renderMap(MG.state.map); }
         if (k === 'dynamic') { MG.applySettings(); updateAtmosphere(); }
         if (k === 'omens') { if (MG.settings.omens) MG.scheduleHaunt(); else MG.stopHaunt(); }
       };
@@ -2049,7 +2088,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.9.1') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.10') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
