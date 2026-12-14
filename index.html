@@ -41,6 +41,7 @@
         <button class="chip" data-act="confront" title="对质审问 (J)">对质</button>
         <button class="chip" data-act="casegen" title="读书会案件 (B)">读书会</button>
         <button class="chip" data-act="lab" title="法证室 (V)">法证</button>
+        <button class="chip" data-act="mixer" title="音频混音 (U)">音频</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="settings" title="设置">⚙</button>
@@ -90,6 +91,10 @@
   <div class="lab-panel paper" id="labBody"></div>
 </div>
 
+<div class="mixer" id="mixer" role="dialog" aria-modal="true" aria-label="音频混音">
+  <div class="mix-panel paper" id="mixBody"></div>
+</div>
+
 <div class="whisper" id="whisper" aria-live="polite"></div>
 <div class="scare" id="scare" aria-hidden="true"></div>
 <div class="omen-fx" id="omenFx" aria-hidden="true"></div>
@@ -125,6 +130,7 @@
 <script src="assets/js/engine/casegen.js"></script>
 <script src="assets/js/engine/caseplay.js"></script>
 <script src="assets/js/engine/forensics.js"></script>
+<script src="assets/js/engine/audio.js"></script>
 <script src="assets/js/puzzles.js"></script>
 <script src="assets/js/ui.js"></script>
 <script src="assets/js/main.js"></script>

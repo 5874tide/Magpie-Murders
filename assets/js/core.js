@@ -87,6 +87,7 @@ window.MG = (function () {
     art: true,
     floorplan: true,
     mapview: 'plan',
+    score: true,
     horrorFx: true,
     dynamic: true,
     omens: true
@@ -882,6 +883,7 @@ window.MG = (function () {
     document.body.dataset.theme = theme;
     FX.setTheme(theme);
     AUD.setTheme(theme);
+    if (window.AUDIO) AUDIO.setTheme(theme);
   };
   N.themeFor = function (kind) {
     if (kind === 'night') return 'nightmare';

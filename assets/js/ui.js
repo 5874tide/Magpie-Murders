@@ -2523,6 +2523,73 @@ const UI = (function () {
     document.getElementById('labBack').onclick = function () { el.remove(); labType = null; renderLab(); };
   }
 
+  /* ---------------- 音频混音 ---------------- */
+  let mixRaf = 0;
+
+  function openMixer() {
+    renderMixer();
+    document.getElementById('mixer').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    if (window.AUDIO) AUDIO.start();
+    tickMixer();
+  }
+
+  function closeMixer() {
+    cancelAnimationFrame(mixRaf);
+    document.getElementById('mixer').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function tickMixer() {
+    const cv = document.getElementById('mixViz');
+    if (cv && window.AUDIO) AUDIO.visualize(cv);
+    mixRaf = requestAnimationFrame(tickMixer);
+  }
+
+  function renderMixer() {
+    const m = window.AUDIO ? AUDIO.getMix() : { master: .7, drone: .5, strings: .5, rain: .5, heart: .5, piano: .4 };
+    const rows = [
+      ['master', '总音量'], ['drone', '低频 drone'], ['strings', '弦乐'],
+      ['rain', '雨声'], ['heart', '心跳'], ['piano', '钢琴']
+    ].map(function (r) {
+      return '<div class="mix-row"><label>' + r[1] + '</label>' +
+        '<input type="range" min="0" max="100" value="' + Math.round((m[r[0]] || 0) * 100) + '" data-mix="' + r[0] + '">' +
+        '<em data-mixv="' + r[0] + '">' + Math.round((m[r[0]] || 0) * 100) + '</em></div>';
+    }).join('');
+    document.getElementById('mixBody').innerHTML =
+      '<div class="mix-head"><div><div class="cw-kicker">声 音 室</div><h2>动 态 混 音</h2>' +
+      '<p>雨、低频、弦乐、心跳、钢琴，各自一层。拖动推子，声音会实时改变。</p></div>' +
+      '<button class="close-x" id="mixClose">✕</button></div>' +
+      '<div class="mix-main"><canvas id="mixViz"></canvas>' +
+      '<div class="mix-rows">' + rows + '</div>' +
+      '<div class="mix-row tension"><label>紧张度</label><input id="mixTension" type="range" min="0" max="100" value="30"><em>30</em></div>' +
+      '<div class="mix-actions"><button class="btn tiny" id="mixToggle">' + (AUDIO.running ? '暂 停' : '启 动') + '</button>' +
+      '<span class="lab-msg" id="mixStatus">' + (AUDIO.running ? '正在播放' : (AUDIO.ready ? '已静音' : '等待首次交互')) + '</span></div></div>';
+    document.getElementById('mixClose').onclick = closeMixer;
+    MG.$$('[data-mix]').forEach(function (el) {
+      el.oninput = function () {
+        const key = el.dataset.mix, v = +el.value / 100;
+        const patch = {}; patch[key] = v;
+        if (window.AUDIO) AUDIO.setMix(patch);
+        const em = document.querySelector('[data-mixv="' + key + '"]');
+        if (em) em.textContent = el.value;
+      };
+    });
+    const ten = document.getElementById('mixTension');
+    if (ten) ten.oninput = function () {
+      if (window.AUDIO) AUDIO.setTension(+ten.value / 100);
+      ten.nextElementSibling.textContent = ten.value;
+    };
+    const tg = document.getElementById('mixToggle');
+    if (tg) tg.onclick = function () {
+      if (!window.AUDIO) return;
+      if (AUDIO.running) { AUDIO.stop(); tg.textContent = '启 动'; }
+      else { AUDIO.start(); tg.textContent = '暂 停'; }
+      const st = document.getElementById('mixStatus');
+      if (st) st.textContent = AUDIO.running ? '正在播放' : '已静音';
+    };
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -2571,6 +2638,7 @@ const UI = (function () {
       '<div class="setrow"><div><div class="st">文字速度</div><div class="ss">慢 / 常速 / 快 / 关闭逐字动画</div></div><div class="sc">' + seg('speed', [[1, '慢'], [2, '常速'], [3, '快'], [4, '关']], s.speed) + '</div></div>' +
       '<div class="setrow"><div><div class="st">音效</div><div class="ss">翻页、线索、错误与成就。</div></div><div class="sc">' + sw('sfx', s.sfx) + '</div></div>' +
       '<div class="setrow"><div><div class="st">环境音</div><div class="ss">雨声、低鸣与偶尔的喜鹊。全部由浏览器实时合成。</div></div><div class="sc">' + sw('ambience', s.ambience) + '</div></div>' +
+      '<div class="setrow"><div><div class="st">配乐层</div><div class="ss">低频、弦乐、雨、心跳与钢琴的动态混音。关闭后只保留环境音。</div></div><div class="sc">' + sw('score', s.score !== false) + '</div></div>' +
       '<div class="setrow"><div><div class="st">页边批注</div><div class="ss">显示岳鸣山写在稿纸边上的字。</div></div><div class="sc">' + sw('annotations', s.annotations) + '</div></div>' +
       '<div class="setrow"><div><div class="st">油画插画</div><div class="ss">章节/地图横幅，以及宽屏两侧的挂画。</div></div><div class="sc">' + sw('art', s.art) + '</div></div>' +
       '<div class="setrow"><div><div class="st">恐怖特效</div><div class="ss">低语、闪帧与心跳。心脏不适者建议关闭。</div></div><div class="sc">' + sw('horrorFx', s.horrorFx) + '</div></div>' +
@@ -2580,7 +2648,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.14 · 41 节 · 45 场景 · 94 条线索 · 56 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.15 · 41 节 · 45 场景 · 94 条线索 · 56 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -2590,6 +2658,7 @@ const UI = (function () {
         el.setAttribute('aria-checked', MG.settings[k] ? 'true' : 'false');
         MG.AUD.sfx('click');
         if (k === 'ambience') { MG.AUD.setTheme(document.body.dataset.theme); if (MG.settings.ambience) MG.AUD.unlock(); }
+        if (k === 'score' && window.AUDIO) { AUDIO.setEnabled(MG.settings.score !== false); if (MG.settings.score !== false) AUDIO.start(); }
         if (k === 'reduceMotion') { MG.applySettings(); if (MG.settings.reduceMotion) MG.stopHaunt(); else MG.scheduleHaunt(); }
         if (k === 'art') { updateSideArt(); }
         if (k === 'dynamic') { MG.applySettings(); updateAtmosphere(); }
@@ -2666,7 +2735,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.14') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.15') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -2697,7 +2766,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -2733,6 +2802,7 @@ const UI = (function () {
   }
 
   function bindTopbar() {
+    if (window.AUDIO) AUDIO.setEnabled(MG.settings.score !== false);
     MG.$$('[data-act]').forEach(function (b) {
       b.onclick = function () {
         const a = b.dataset.act;
@@ -2752,6 +2822,7 @@ const UI = (function () {
         else if (a === 'confront') openConfront();
         else if (a === 'casegen') openCaseGen();
         else if (a === 'lab') openLab();
+        else if (a === 'mixer') openMixer();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -2773,6 +2844,8 @@ const UI = (function () {
     if (cg) cg.onclick = function (e) { if (e.target === cg) closeCaseGen(); };
     const lab = document.getElementById('lab');
     if (lab) lab.onclick = function (e) { if (e.target === lab) closeLab(); };
+    const mixer = document.getElementById('mixer');
+    if (mixer) mixer.onclick = function (e) { if (e.target === mixer) closeMixer(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -2817,6 +2890,8 @@ const UI = (function () {
     closeCaseGen: closeCaseGen,
     openLab: openLab,
     closeLab: closeLab,
+    openMixer: openMixer,
+    closeMixer: closeMixer,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,
