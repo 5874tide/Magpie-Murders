@@ -149,6 +149,10 @@ window.MG = (function () {
       pendingEnd: null,
       hints: 0,
       replay: [],
+      ngPlus: 0,
+      director: false,
+      carry: [],
+      runLabel: '',
       startedAt: now(),
       playedMs: 0
     };

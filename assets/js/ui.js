@@ -238,6 +238,7 @@ const UI = (function () {
         '<button class="menu-btn" id="tNew">重新翻开这本书<span class="sub">新游戏 · 保留成就与图鉴</span></button>'
         : '<button class="menu-btn primary" id="tNew">翻开这本书<span class="sub">新游戏</span></button>') +
       '<button class="menu-btn ghosty" id="tLoad">读取存档<span class="sub">三个存档位 · 存档码</span></button>' +
+      (window.NGPLUS && NGPLUS.available() ? '<button class="menu-btn ghosty" id="tNG">第二遍 · 导演剪辑<span class="sub">继承结论 · 旁白 · 删除场景</span></button>' : '') +
       '<button class="menu-btn ghosty" id="tSet">设置<span class="sub">音效 · 打字机 · 动画</span></button>' +
       '<button class="menu-btn ghosty" id="tGallery">结局图鉴<span class="sub">' + p.endings + ' / ' + p.totalEndings + ' 已见证</span></button>' +
       '<button class="menu-btn ghosty" id="tArt">画册<span class="sub">程序化油画 · 随进度解锁</span></button>' +
@@ -263,6 +264,8 @@ const UI = (function () {
     };
     document.getElementById('tNew').onclick = startNew;
     document.getElementById('tLoad').onclick = openSlots;
+    const tng = document.getElementById('tNG');
+    if (tng) tng.onclick = openNGPlus;
     document.getElementById('tSet').onclick = openSettings;
     document.getElementById('tGallery').onclick = openEnds;
     document.getElementById('tArt').onclick = openGallery;
@@ -492,6 +495,16 @@ const UI = (function () {
       }
     };    const bb = document.getElementById('btnBackCh');
     if (bb) bb.onclick = function () { MG.gotoChapter(i - 1); };
+    if (MG.state.director && window.NGPLUS) {
+      const note = NGPLUS.directorNote(ch.act);
+      const paper = document.querySelector('#main .chapter');
+      if (note && paper) {
+        const div = document.createElement('div');
+        div.className = 'director-note';
+        div.innerHTML = '<b>导演旁白</b><span>' + esc(note) + '</span>';
+        paper.appendChild(div);
+      }
+    }
   }
 
   function renderInterlude(ch) {
@@ -2687,6 +2700,102 @@ const UI = (function () {
     };
   }
 
+  /* ---------------- 二周目 / 导演剪辑 ---------------- */
+  let ngTab = 'carry', ngDirector = false, ngCarry = {};
+
+  function openNGPlus() {
+    if (typeof NGPLUS === 'undefined' || !NGPLUS.available()) { MG.toast('至少读完一个结局，才能开始第二遍。'); return; }
+    ngTab = 'carry';
+    if (!Object.keys(ngCarry).length) ngCarry = { d_217: true, d_silence: true };
+    renderNGPlus();
+    document.getElementById('ngplus').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+
+  function closeNGPlus() {
+    document.getElementById('ngplus').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function renderNGPlus() {
+    const tabs = '<button class="ng-tab ' + (ngTab === 'carry' ? 'on' : '') + '" data-ngtab="carry">继 承</button>' +
+      '<button class="ng-tab ' + (ngTab === 'graph' ? 'on' : '') + '" data-ngtab="graph">结 局 图 谱</button>' +
+      '<button class="ng-tab ' + (ngTab === 'deleted' ? 'on' : '') + '" data-ngtab="deleted">删 除 场 景</button>';
+    let body = '';
+    if (ngTab === 'carry') {
+      const opts = NGPLUS.carryOptions();
+      const cards = opts.map(function (o) {
+        return '<button class="ng-carry ' + (ngCarry[o.id] ? 'on' : '') + '" data-ngcarry="' + o.id + '">' +
+          '<b>' + esc(o.t) + '</b><span>' + esc(o.d) + '</span></button>';
+      }).join('');
+      body = '<div class="ng-body"><div class="ng-left"><div class="ng-label">带进第二遍的三条结论</div>' +
+        '<div class="ng-carries">' + cards + '</div>' +
+        '<label class="ng-toggle"><input type="checkbox" id="ngDirector" ' + (ngDirector ? 'checked' : '') + '> 导演剪辑模式 <span>章节旁白 + 删除场景</span></label>' +
+        '<div class="ng-note">第二遍会从序章重新开始；成就、图鉴、画册、法证、读书会记录保留。带走的只是结论，不是答案。</div>' +
+        '<div class="actions"><button class="btn gold" id="ngStart">开 始 第 二 遍</button></div></div>' +
+        '<aside class="ng-right"><div class="ng-label">路线统计</div>' + ngStats() + '</aside></div>';
+    } else if (ngTab === 'graph') {
+      const nodes = NGPLUS.endingGraph();
+      const lines = nodes.map(function (n) {
+        return '<line x1="50" y1="50" x2="' + n.x + '" y2="' + n.y + '" class="ng-edge ' + (n.unlocked ? 'on' : '') + '"/>';
+      }).join('');
+      const circles = nodes.map(function (n) {
+        return '<g class="ng-node ' + (n.unlocked ? 'on' : '') + '"><circle cx="' + n.x + '" cy="' + n.y + '" r="2.2"/>' +
+          '<text x="' + n.x + '" y="' + (n.y - 3.2) + '" text-anchor="middle">' + esc(n.t) + '</text></g>';
+      }).join('');
+      body = '<div class="ng-graph"><svg viewBox="0 0 100 100">' + lines +
+        '<circle cx="50" cy="50" r="4" class="ng-hub"/><text x="50" y="48" text-anchor="middle" class="ng-hubtext">书</text>' +
+        circles + '</svg></div>' + ngStats();
+    } else {
+      body = '<div class="ng-body"><div class="ng-left"><div class="ng-label">删 除 场 景</div>' +
+        NGPLUS.deletedScenes().map(function (s) {
+          return '<details class="ng-scene"><summary>' + esc(s.t) + '<span>' + esc(s.act) + '</span></summary>' +
+            '<p>' + esc(s.body).replace(/\n/g, '<br>') + '</p></details>';
+        }).join('') + '</div><aside class="ng-right"><div class="ng-label">说明</div>' +
+        '<div class="ng-note">这些场景不在正篇里。导演剪辑模式下，它们会作为旁白出现。</div></aside></div>';
+    }
+    document.getElementById('ngBody').innerHTML =
+      '<div class="ng-head"><div><div class="cw-kicker">第 二 遍 · 导 演 剪 辑</div><h2>带 着 记 忆 重 读</h2>' +
+      '<p>' + (MG.state.ngPlus ? '当前已经是第 ' + MG.state.ngPlus + ' 遍。' : '读完至少一个结局后解锁。') + '</p></div>' +
+      '<div class="ng-tabs">' + tabs + '</div><button class="close-x" id="ngClose">✕</button></div>' + body;
+    document.getElementById('ngClose').onclick = closeNGPlus;
+    MG.$$('[data-ngtab]').forEach(function (b) {
+      b.onclick = function () { ngTab = b.dataset.ngtab; renderNGPlus(); };
+    });
+    MG.$$('[data-ngcarry]').forEach(function (b) {
+      b.onclick = function () {
+        const id = b.dataset.ngcarry;
+        if (ngCarry[id]) delete ngCarry[id];
+        else if (Object.keys(ngCarry).length < 3) ngCarry[id] = true;
+        else MG.toast('最多带走三条结论。');
+        renderNGPlus();
+      };
+    });
+    const dir = document.getElementById('ngDirector');
+    if (dir) dir.onchange = function () { ngDirector = dir.checked; };
+    const start = document.getElementById('ngStart');
+    if (start) start.onclick = function () {
+      const carry = Object.keys(ngCarry);
+      if (!carry.length) { MG.toast('至少带走一条结论。'); return; }
+      if (MG.state.ngPlus && !confirm('重新开始第二遍？当前进度会丢失。')) return;
+      if (NGPLUS.start({ carry: carry, director: ngDirector })) {
+        closeNGPlus();
+        MG.toast(ngDirector ? '第二遍 · 导演剪辑，开始。' : '第二遍，开始。');
+      }
+    };
+  }
+
+  function ngStats() {
+    const s = NGPLUS.stats();
+    return '<div class="ng-stats"><div><b>' + s.runs + '</b><span>周目</span></div>' +
+      '<div><b>' + s.endings + '</b><span>结局 / ' + s.total + '</span></div>' +
+      '<div><b>' + Object.keys(s.groups).length + '</b><span>路线</span></div></div>' +
+      '<div class="ng-groups">' + Object.keys(s.groups).map(function (g) {
+        return '<span>' + esc(g) + ' · ' + s.groups[g] + '</span>';
+      }).join('') + '</div>';
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -2745,7 +2854,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.16 · 41 节 · 45 场景 · 94 条线索 · 56 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.17 · 41 节 · 45 场景 · 94 条线索 · 58 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -2832,7 +2941,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.16') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.17') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -2863,7 +2972,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -2921,6 +3030,7 @@ const UI = (function () {
         else if (a === 'lab') openLab();
         else if (a === 'mixer') openMixer();
         else if (a === 'vault') openVault();
+        else if (a === 'ngplus') openNGPlus();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -2946,6 +3056,8 @@ const UI = (function () {
     if (mixer) mixer.onclick = function (e) { if (e.target === mixer) closeMixer(); };
     const vault = document.getElementById('vault');
     if (vault) vault.onclick = function (e) { if (e.target === vault) closeVault(); };
+    const ng = document.getElementById('ngplus');
+    if (ng) ng.onclick = function (e) { if (e.target === ng) closeNGPlus(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -2994,6 +3106,8 @@ const UI = (function () {
     closeMixer: closeMixer,
     openVault: openVault,
     closeVault: closeVault,
+    openNGPlus: openNGPlus,
+    closeNGPlus: closeNGPlus,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,
