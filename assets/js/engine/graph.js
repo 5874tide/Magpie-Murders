@@ -54,7 +54,7 @@
       const n = Math.max(1, nodes.length);
       nodes.forEach(function (nd, i) {
         const a = i / n * Math.PI * 2;
-        const rad = Math.min(st.w, st.h) * .28;
+        const rad = Math.min(st.w, st.h) * (.18 + Math.random() * .18);
         nd.x = st.w / 2 + Math.cos(a) * rad;
         nd.y = st.h / 2 + Math.sin(a) * rad;
         nd.vx = 0; nd.vy = 0;
@@ -71,7 +71,7 @@
           let d2 = dx * dx + dy * dy;
           if (d2 < 1) { d2 = 1; dx = Math.random() - .5; dy = Math.random() - .5; }
           const d = Math.sqrt(d2);
-          const force = 1800 / d2;
+          const force = 5200 / d2;
           const fx = dx / d * force, fy = dy / d * force;
           a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
         }
@@ -82,14 +82,14 @@
         const dx = b.x - a.x, dy = b.y - a.y;
         const d = Math.max(1, Math.hypot(dx, dy));
         const target = 120;
-        const f = (d - target) * .006;
+        const f = (d - target) * .0042;
         const fx = dx / d * f, fy = dy / d * f;
         a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
       });
       nodes.forEach(function (n) {
-        n.vx += (cx - n.x) * .0012;
-        n.vy += (cy - n.y) * .0012;
-        n.vx *= .86; n.vy *= .86;
+        n.vx += (cx - n.x) * .0008;
+        n.vy += (cy - n.y) * .0008;
+        n.vx *= .88; n.vy *= .88;
         if (n !== st.drag) {
           n.x += clamp(n.vx, -8, 8);
           n.y += clamp(n.vy, -8, 8);
@@ -255,7 +255,7 @@
     window.addEventListener('resize', resize);
 
     resize();
-    if (reduce) { for (let i = 0; i < 220; i++) step(); fit(); draw(); }
+    if (reduce) { for (let i = 0; i < 320; i++) step(); fit(); draw(); }
     else st.raf = requestAnimationFrame(loop);
 
     return {
