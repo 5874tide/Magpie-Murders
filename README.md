@@ -5,7 +5,7 @@
 
 ![《七声》封面](assets/img/cover.jpg)
 
-当前版本：**3.15** · 41 节 · 7 张地图 / 45 个场景 · 16 种结局 · 56 项成就
+当前版本：**3.16** · 41 节 · 7 张地图 / 45 个场景 · 16 种结局 · 56 项成就
 
 ---
 
@@ -63,6 +63,7 @@
 - **读书会**：按 `B` 生成 6 嫌疑人 / 6 房间 / 6 时间的程序化案件，唯一凶手可推。
 - **法证室**：按 `V` 做指纹比对、墨迹展开、纸张纤维三套 Canvas 小游戏。
 - **动态混音**：按 `U` 调低频、弦乐、雨、心跳、钢琴五层配乐与紧张度。
+- **存档 v2**：按 `P` 管理校验和快照、对比、导出码、行动回放。
 - **收集**：16 种结局、56 项成就、20 幅画册插画。
 - **存档**：3 个手动存档位 + 自动存档 + 可复制的存档码。
 
@@ -95,6 +96,7 @@
 | `B` | 读书会程序化案件 |
 | `V` | 法证室 |
 | `U` | 音频混音 |
+| `P` | 存档 v2 / 回放 |
 | `L` | 回顾（前情） |
 | `Esc` | 关闭面板 / 关闭对话 / 从场景返回地图 |
 | `空格` | 跳过当前打字动画 |
@@ -107,7 +109,7 @@ assets/css/style.css       五套主题 + 动态演出 + 对话框/画册/通讯
 assets/js/core.js          状态、存档、成就、音效、天气粒子、夜巡
 assets/js/puzzles.js       七种谜题引擎
 assets/js/ui.js            章节/地图/场景/对话/画册/搭档/专属插画/档案局
-assets/js/engine/           iso / archive / graph / interrogation / casegen / caseplay / forensics / audio
+assets/js/engine/           iso / archive / graph / interrogation / casegen / caseplay / forensics / audio / save2
 assets/js/main.js          启动与键盘
 assets/js/data/            clues / chapters / scenes / endings / dialogues / companions / omens
 assets/img/                38 幅程序化油画
@@ -118,7 +120,7 @@ tools/                     数据校验器、油画生成器、快捷方式脚�
 - 无框架、无打包、无 npm 依赖；`file://` 可直接运行
 - 存档使用 `localStorage`（`mq3_*`）
 - 插画由 Python + Pillow 程序化生成；音效由 Web Audio 实时合成
-- 开发期测试：275 项 UI 断言 + 31 项全收集通关断言（不随发布包分发）
+- 开发期测试：284 项 UI 断言 + 31 项全收集通关断言（不随发布包分发）
 
 ## 文档
 

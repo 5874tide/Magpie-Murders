@@ -34,6 +34,7 @@
       const casegen = document.getElementById('casegen');
       const lab = document.getElementById('lab');
       const mixer = document.getElementById('mixer');
+      const vault = document.getElementById('vault');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
@@ -43,8 +44,10 @@
       const cgOpen = casegen && casegen.classList.contains('open');
       const labOpen = lab && lab.classList.contains('open');
       const mixOpen = mixer && mixer.classList.contains('open');
+      const vaultOpen = vault && vault.classList.contains('open');
       if (e.key === 'Escape') {
-        if (mixOpen) { UI.closeMixer(); }
+        if (vaultOpen) { UI.closeVault(); }
+        else if (mixOpen) { UI.closeMixer(); }
         else if (labOpen) { UI.closeLab(); }
         else if (cgOpen) { UI.closeCaseGen(); }
         else if (cfOpen) { UI.closeConfront(); }
@@ -72,6 +75,7 @@
       else if (k === 'b') { e.preventDefault(); cgOpen ? UI.closeCaseGen() : UI.openCaseGen(); }
       else if (k === 'v') { e.preventDefault(); labOpen ? UI.closeLab() : UI.openLab(); }
       else if (k === 'u') { e.preventDefault(); mixOpen ? UI.closeMixer() : UI.openMixer(); }
+      else if (k === 'p') { e.preventDefault(); vaultOpen ? UI.closeVault() : UI.openVault(); }
       else if (k === ' ' && !isOpen) { UI.finishType(); }
     });
 

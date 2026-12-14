@@ -148,11 +148,15 @@ window.MG = (function () {
       ended: null,
       pendingEnd: null,
       hints: 0,
+      replay: [],
       startedAt: now(),
       playedMs: 0
     };
   }
   N.newState = newState;
+  N.rawState = function () { return S; };
+  N.applyState = function (st) { S = Object.assign(newState(), st || {}); if (!S.replay) S.replay = []; };
+  N.replaceMeta = function (m) { meta = Object.assign(meta || {}, m || {}); N.meta = meta; saveMeta(); };
 
   let S = newState();
   Object.defineProperty(N, 'state', { get: () => S, enumerable: true });
@@ -358,8 +362,13 @@ window.MG = (function () {
   const backlog = [];
   N.log = function (text, who, cls) {
     if (!text) return;
-    backlog.push({ t: now(), text: String(text), who: who || '', cls: cls || '' });
+    const entry = { t: now(), text: String(text), who: who || '', cls: cls || '' };
+    backlog.push(entry);
     if (backlog.length > 400) backlog.shift();
+    if (S && S.replay) {
+      S.replay.push(entry);
+      if (S.replay.length > 400) S.replay.shift();
+    }
   };
   N.backlog = function () { return backlog; };
   N.clearBacklog = function () { backlog.length = 0; };

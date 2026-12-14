@@ -300,6 +300,7 @@ const UI = (function () {
       document.getElementById('backChapters').onclick = openChapters;
       return;
     }
+    if (window.SAVE2) SAVE2.maybeAuto('ch:' + i);
     if (ch.act >= 8 && !MG.flag('past')) {
       MG.setTheme('old');
       document.getElementById('main').innerHTML =
@@ -2590,6 +2591,102 @@ const UI = (function () {
     };
   }
 
+  /* ---------------- 存档 v2 / 回放 ---------------- */
+  let vaultSel = null, vaultTimer = 0;
+
+  function openVault() {
+    vaultSel = null;
+    renderVault();
+    document.getElementById('vault').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+
+  function closeVault() {
+    clearInterval(vaultTimer);
+    document.getElementById('vault').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function vaultTime(t) {
+    const d = new Date(t);
+    return d.toLocaleDateString('zh-CN') + ' ' + d.toTimeString().slice(0, 5);
+  }
+
+  function renderVault() {
+    if (typeof SAVE2 === 'undefined') { document.getElementById('vaultBody').innerHTML = '<div class="ar-empty">存档模块未加载。</div>'; return; }
+    const snaps = SAVE2.list();
+    const st = MG.state;
+    const info = SAVE2.stats();
+    const replay = SAVE2.replay();
+    const diff = vaultSel ? SAVE2.diff(st, (snaps.filter(function (s) { return s.id === vaultSel; })[0] || {}).state) : null;
+    const rows = snaps.map(function (s) {
+      return '<div class="vault-row ' + (vaultSel === s.id ? 'sel' : '') + '">' +
+        '<div class="vault-info"><b>' + esc(s.label || '快照') + '</b>' +
+        '<span>' + esc(s.reason || '') + ' · ' + vaultTime(s.at) + '</span></div>' +
+        '<div class="vault-btns"><button data-vdiff="' + s.id + '">对比</button>' +
+        '<button data-vrestore="' + s.id + '">读取</button>' +
+        '<button data-vdel="' + s.id + '">删除</button></div></div>';
+    }).join('') || '<div class="ar-empty">还没有快照。按「立即快照」存一张。</div>';
+
+    document.getElementById('vaultBody').innerHTML =
+      '<div class="vault-head"><div><div class="cw-kicker">档 案 库</div><h2>存 档 与 回 放</h2>' +
+      '<p>当前第 ' + ((st.chapter || 0) + 1) + ' 节 · ' + (st.clues || []).length + ' 条线索 · ' +
+      Object.keys(MG.meta.ach || {}).length + ' 项成就</p></div>' +
+      '<button class="close-x" id="vaultClose">✕</button></div>' +
+      '<div class="vault-main"><div class="vault-left">' +
+      '<div class="vault-bar"><button class="btn tiny gold" id="vSnap">立 即 快 照</button>' +
+      '<button class="btn tiny ghost" id="vRepair">修 复</button>' +
+      '<span class="lab-msg">' + info.count + ' 张 · ' + Math.round(info.bytes / 1024) + ' KB</span></div>' +
+      '<div class="vault-list">' + rows + '</div>' +
+      (diff ? '<div class="vault-diff"><b>与所选快照对比</b>' + diff.map(function (x) { return '<span>' + esc(x) + '</span>'; }).join('') + '</div>' : '') +
+      '<div class="vault-label">存档码</div><textarea id="vaultCode" rows="3" placeholder="MQV2...."></textarea>' +
+      '<div class="vault-bar"><button class="btn tiny" id="vExport">导 出</button>' +
+      '<button class="btn tiny ghost" id="vImport">载 入</button></div>' +
+      '</div><div class="vault-right"><div class="vault-label">行动回放 · ' + replay.length + ' 条</div>' +
+      '<div class="vault-replay" id="vReplay">' + (replay.length ? replay.map(function (e, i) {
+        return '<div class="vault-ev" data-vi="' + i + '"><span>' + vaultTime(e.t) + '</span>' + esc(e.text) + '</div>';
+      }).join('') : '<div class="ar-empty">这一周目还没有行动记录。</div>') + '</div>' +
+      '<div class="vault-bar"><button class="btn tiny ghost" id="vPlay">回 放</button></div></div></div>';
+
+    document.getElementById('vaultClose').onclick = closeVault;
+    document.getElementById('vSnap').onclick = function () { SAVE2.capture('手动快照'); renderVault(); MG.toast('快照已保存。'); };
+    document.getElementById('vRepair').onclick = function () { const n = SAVE2.repair(); renderVault(); MG.toast('已检查并保留 ' + n + ' 张快照。'); };
+    MG.$$('[data-vdiff]').forEach(function (b) { b.onclick = function () { vaultSel = b.dataset.vdiff; renderVault(); }; });
+    MG.$$('[data-vrestore]').forEach(function (b) {
+      b.onclick = function () {
+        if (!confirm('读取这张快照？当前未保存的进度会丢失。')) return;
+        if (SAVE2.restore(b.dataset.vrestore)) { closeVault(); MG.toast('已读取快照。'); }
+      };
+    });
+    MG.$$('[data-vdel]').forEach(function (b) {
+      b.onclick = function () { SAVE2.remove(b.dataset.vdel); if (vaultSel === b.dataset.vdel) vaultSel = null; renderVault(); };
+    });
+    document.getElementById('vExport').onclick = function () {
+      const ta = document.getElementById('vaultCode');
+      ta.value = SAVE2.exportCode(); ta.select();
+      MG.toast('存档码已生成，可复制。');
+    };
+    document.getElementById('vImport').onclick = function () {
+      const r = SAVE2.importCode(document.getElementById('vaultCode').value);
+      if (r.ok) { closeVault(); MG.toast('存档码已载入。'); }
+      else MG.toast(r.error || '存档码无效。');
+    };
+    const play = document.getElementById('vPlay');
+    if (play) play.onclick = function () {
+      clearInterval(vaultTimer);
+      const evs = MG.$$('.vault-ev');
+      evs.forEach(function (e) { e.classList.remove('on'); });
+      let i = 0;
+      vaultTimer = setInterval(function () {
+        if (i >= evs.length) { clearInterval(vaultTimer); return; }
+        evs[i].classList.add('on');
+        evs[i].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        i++;
+      }, 180);
+    };
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -2648,7 +2745,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.15 · 41 节 · 45 场景 · 94 条线索 · 56 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 3.16 · 41 节 · 45 场景 · 94 条线索 · 56 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -2735,7 +2832,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.15') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 3.16') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -2766,7 +2863,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -2823,6 +2920,7 @@ const UI = (function () {
         else if (a === 'casegen') openCaseGen();
         else if (a === 'lab') openLab();
         else if (a === 'mixer') openMixer();
+        else if (a === 'vault') openVault();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
         else if (a === 'settings') openSettings();
@@ -2846,6 +2944,8 @@ const UI = (function () {
     if (lab) lab.onclick = function (e) { if (e.target === lab) closeLab(); };
     const mixer = document.getElementById('mixer');
     if (mixer) mixer.onclick = function (e) { if (e.target === mixer) closeMixer(); };
+    const vault = document.getElementById('vault');
+    if (vault) vault.onclick = function (e) { if (e.target === vault) closeVault(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -2892,6 +2992,8 @@ const UI = (function () {
     closeLab: closeLab,
     openMixer: openMixer,
     closeMixer: closeMixer,
+    openVault: openVault,
+    closeVault: closeVault,
     openGallery: openGallery,
     openTalk: openTalk,
     closeTalk: closeTalk,
