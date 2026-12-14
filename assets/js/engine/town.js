@@ -51,13 +51,37 @@
   }
   function travel(id) {
     if (!canTravel(id)) return { ok: false, text: '这条路走不过去。' };
+    if (!isOpen(id)) return { ok: false, text: '今天这里关门了。' };
     const t = S();
     t.at = id; t.visited[id] = 1;
     advance(1);
     return { ok: true, at: id, clock: clock() };
   }
+  function allCases() {
+    return TOWN_CASES.concat(typeof TOWN_CASES_EXTRA !== 'undefined' ? TOWN_CASES_EXTRA : []);
+  }
+  function eventOf() {
+    if (typeof TOWN_EVENTS === 'undefined') return null;
+    const t = S();
+    for (let i = 0; i < TOWN_EVENTS.length; i++) {
+      if (TOWN_EVENTS[i].when(t.day, t.hour, t.weather)) return TOWN_EVENTS[i];
+    }
+    return null;
+  }
+  function isOpen(id) {
+    const ev = eventOf();
+    return !ev || (ev.closed || []).indexOf(id) < 0;
+  }
   function npcsAt(id) {
     const h = S().hour;
+    if (typeof TOWN_ROUTINES !== 'undefined') {
+      const out = [];
+      TOWN_ROUTINES.forEach(function (n) {
+        const b = (n.blocks || []).filter(function (x) { return x.loc === id && h >= x.from && h < x.to; })[0];
+        if (b) out.push({ n: n.n, img: n.img, lines: b.lines || [], from: b.from, to: b.to });
+      });
+      return out;
+    }
     return TOWN_NPCS.filter(function (n) { return n.loc === id && h >= n.from && h < n.to; });
   }
   function noteAt(id) {
@@ -83,8 +107,9 @@
       .concat(Object.keys(t.customNotes).map(function (k) { return t.customNotes[k]; }));
   }
   function stepAt(id) {
-    for (let i = 0; i < TOWN_CASES.length; i++) {
-      const c = TOWN_CASES[i];
+    const list = allCases();
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
       const idx = S().cases[c.id] || 0;
       if (idx >= c.steps.length) continue;
       if (c.steps[idx].loc === id) return { case: c, step: c.steps[idx], index: idx };
@@ -106,18 +131,59 @@
     return { done: t.cases[c.id] >= c.steps.length, next: c.steps[t.cases[c.id]] || null };
   }
   function checkAll() {
-    const allNotes = TOWN_NOTES.length + TOWN_CASES.reduce(function (n, c) { return n + c.steps.length + 1; }, 0);
+    const cases = allCases();
+    const allNotes = TOWN_NOTES.length + cases.reduce(function (n, c) { return n + c.steps.length + 1; }, 0);
     if (notes().length >= allNotes) MG.unlockAch('townall');
   }
   function caseList() {
     const t = S();
-    return TOWN_CASES.map(function (c) {
+    return allCases().map(function (c) {
       const idx = t.cases[c.id] || 0;
       return { id: c.id, t: c.t, done: idx >= c.steps.length, index: idx, total: c.steps.length, next: c.steps[idx] || null };
     });
   }
   function progress() {
-    return { notes: notes().length, cases: caseList().filter(function (c) { return c.done; }).length, totalCases: TOWN_CASES.length };
+    const list = caseList();
+    return { notes: notes().length, cases: list.filter(function (c) { return c.done; }).length, totalCases: list.length };
+  }
+  function interiorOf(id) {
+    const custom = typeof TOWN_INTERIORS !== 'undefined' ? TOWN_INTERIORS[id] : null;
+    if (custom) return custom;
+    return {
+      rooms: [
+        { id: 'r1', n: '前厅', x: 4, y: 20, w: 28, h: 50 },
+        { id: 'r2', n: '里间', x: 36, y: 20, w: 28, h: 50 },
+        { id: 'r3', n: '后门', x: 68, y: 20, w: 28, h: 50 }
+      ],
+      hotspots: []
+    };
+  }
+  function interiorHotspots(id) {
+    const it = interiorOf(id);
+    return (it.hotspots || []).filter(function (h) { return !hasNote(h.note); });
+  }
+  function examineInterior(h) {
+    if (!h) return null;
+    if (h.note) collectNote({ id: h.note, t: h.n, d: h.d });
+    return h;
+  }
+  function shopAt(id) {
+    return (typeof TOWN_SHOPS !== 'undefined' && TOWN_SHOPS[id]) || [];
+  }
+  function coins() {
+    const t = S();
+    if (typeof t.coins !== 'number') t.coins = 20;
+    return t.coins;
+  }
+  function buy(loc, item) {
+    const t = S();
+    if (typeof t.coins !== 'number') t.coins = 20;
+    if (t.coins < item.price) return { ok: false, text: '钱不够。' };
+    t.coins -= item.price;
+    t.notes.push('shop_' + item.id);
+    t.customNotes['shop_' + item.id] = { id: 'shop_' + item.id, t: '买到：' + item.n, d: item.d };
+    MG.queueSave();
+    return { ok: true, text: '买下了' + item.n + '。' };
   }
   function locations() { return LOC; }
   function location(id) { return BY[id]; }
@@ -127,7 +193,10 @@
     at: at, neighbors: neighbors, canTravel: canTravel,
     npcsAt: npcsAt, noteAt: noteAt, notes: notes, hasNote: hasNote,
     collectNote: collectNote, stepAt: stepAt, advanceCase: advanceCase,
-    caseList: caseList, progress: progress,
+    caseList: caseList, progress: progress, allCases: allCases,
+    eventOf: eventOf, isOpen: isOpen,
+    interiorOf: interiorOf, interiorHotspots: interiorHotspots, examineInterior: examineInterior,
+    shopAt: shopAt, coins: coins, buy: buy,
     locations: locations, location: location,
     init: function () { S(); }
   };
