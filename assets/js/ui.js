@@ -505,6 +505,16 @@ const UI = (function () {
         paper.appendChild(div);
       }
     }
+    if (window.I18N && I18N.getLang() === 'en') {
+      const sum = I18N.summary(i);
+      const paper = document.querySelector('#main .chapter');
+      if (sum && paper) {
+        const div = document.createElement('div');
+        div.className = 'en-guide';
+        div.innerHTML = '<b>English guide</b><span>' + esc(sum) + '</span>';
+        paper.appendChild(div);
+      }
+    }
   }
 
   function renderInterlude(ch) {
@@ -3309,7 +3319,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.1c · 41 节 · 45 场景 · 94 条线索 · 62 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.2 · 41 节 · 45 场景 · 94 条线索 · 62 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -3396,7 +3406,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.1c') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.2') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +

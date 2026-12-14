@@ -42,6 +42,19 @@
   const REV = {};
   Object.keys(DICT).forEach(function (k) { REV[DICT[k]] = k; });
 
+  function mergeContent() {
+    if (typeof EN_TITLES !== 'undefined') {
+      Object.keys(EN_TITLES).forEach(function (k) { DICT[k] = EN_TITLES[k]; });
+    }
+    if (typeof EN_ENDINGS !== 'undefined' && typeof ENDINGS !== 'undefined') {
+      Object.keys(EN_ENDINGS).forEach(function (id) {
+        if (ENDINGS[id] && ENDINGS[id].gallery) DICT[ENDINGS[id].gallery] = EN_ENDINGS[id];
+      });
+    }
+    Object.keys(DICT).forEach(function (k) { REV[DICT[k]] = k; });
+  }
+  mergeContent();
+
   let lang = 'zh';
   try { lang = localStorage.getItem(KEY) || 'zh'; } catch (e) { }
   let applying = false, observer = null;
@@ -111,6 +124,10 @@
   }
 
   function t(zh) { return lang === 'en' ? (DICT[zh] || zh) : zh; }
+  function summary(i) {
+    if (lang !== 'en' || typeof EN_GUIDE === 'undefined') return '';
+    return EN_GUIDE[i] || '';
+  }
   function getLang() { return lang; }
 
   function init() {
@@ -128,7 +145,7 @@
     observer.observe(document.body, { childList: true, subtree: true });
   }
 
-  window.I18N = { apply: apply, setLang: setLang, getLang: getLang, t: t, dict: DICT };
+  window.I18N = { apply: apply, setLang: setLang, getLang: getLang, t: t, dict: DICT, summary: summary };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else setTimeout(init, 0);
 })();
