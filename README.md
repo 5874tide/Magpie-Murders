@@ -5,7 +5,7 @@
 
 ![《七声》封面](assets/img/cover.jpg)
 
-当前版本：**4.2** · 41 节 · 7 张地图 / 45 个场景 · 16 种结局 · 62 项成就
+当前版本：**4.3** · 41 节 · 7 张地图 / 45 个场景 · 16 种结局 · 63 项成就
 
 ---
 
@@ -44,7 +44,7 @@
 | 谜题 | 40 个 / 7 种类型 |
 | 对话 | 18 人 / 58 个话题 |
 | 搭档 / 留言 | 9 位 / 28 条 |
-| 结局 / 成就 | 16 种 / 62 项 |
+| 结局 / 成就 | 16 种 / 63 项 |
 | 插画 | 20 幅程序化油画 + 19 幅肖像（39 幅图像） |
 
 ## 玩法
@@ -73,7 +73,8 @@
 - **街区内景**：进入地点看房间与可查看点；事件、商店、10 条支线。
 - **街区社交**：NPC 好感、每日三件委托、随机街景、过夜推进日期。
 - **英文层**：章节 / 结局 / 地点标题 + 41 节英文摘要。
-- **收集**：16 种结局、62 项成就、20 幅画册插画。
+- **回放剧场**：按 `X` 播放 12 个关键场景，镜头、字幕、音频分层。
+- **收集**：16 种结局、63 项成就、20 幅画册插画。
 - **存档**：3 个手动存档位 + 自动存档 + 可复制的存档码。
 
 ## 快速开始
@@ -109,6 +110,7 @@
 | `O` | 二周目 / 导演剪辑 |
 | `W` | 案件工坊 |
 | `R` | 青梧镇街区 |
+| `X` | 回放剧场 |
 | `?` / `F1` | 快捷键与无障碍 |
 | `F3` | 性能角标 |
 | `L` | 回顾（前情） |
@@ -123,7 +125,7 @@ assets/css/style.css       五套主题 + 动态演出 + 对话框/画册/通讯
 assets/js/core.js          状态、存档、成就、音效、天气粒子、夜巡
 assets/js/puzzles.js       七种谜题引擎
 assets/js/ui.js            章节/地图/场景/对话/画册/搭档/专属插画/档案局
-assets/js/engine/           iso / archive / graph / interrogation / casegen / caseplay / forensics / audio / save2 / ngplus / workshop / a11y / gamepad / i18n / perf / town / town_social / townmap
+assets/js/engine/           iso / archive / graph / interrogation / casegen / caseplay / forensics / audio / save2 / ngplus / workshop / a11y / gamepad / i18n / perf / town / town_social / townmap / replay / replaystage
 assets/js/main.js          启动与键盘
 assets/js/data/            clues / chapters / scenes / endings / dialogues / companions / omens
 assets/img/                38 幅程序化油画
@@ -134,7 +136,7 @@ tools/                     数据校验器、油画生成器、快捷方式脚�
 - 无框架、无打包、无 npm 依赖；`file://` 可直接运行
 - 存档使用 `localStorage`（`mq3_*`）
 - 插画由 Python + Pillow 程序化生成；音效由 Web Audio 实时合成
-- 开发期测试：341 项 UI 断言 + 31 项全收集通关断言（不随发布包分发）
+- 开发期测试：351 项 UI 断言 + 31 项全收集通关断言（不随发布包分发）
 
 ## 文档
 

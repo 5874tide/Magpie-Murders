@@ -3261,6 +3261,119 @@ const UI = (function () {
     }
   }
 
+  /* ---------------- 回放剧场 ---------------- */
+  let replayStage = null, replayIdx = 0, replayTime = 0, replayPlaying = false, replaySpeed = 1, replayRaf = 0, replayLast = 0;
+
+  function openReplay() {
+    if (typeof REPLAY === 'undefined') { MG.toast('回放模块未加载。'); return; }
+    if (!REPLAY.available()) { MG.toast('至少读完一个结局，才有可回放的场景。'); return; }
+    replayIdx = 0; replayTime = 0; replayPlaying = false;
+    renderReplay();
+    document.getElementById('replay').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+  function closeReplay() {
+    replayPlaying = false;
+    cancelAnimationFrame(replayRaf);
+    if (replayStage) { replayStage.destroy(); replayStage = null; }
+    document.getElementById('replay').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function replayScene() { return REPLAY.scenes()[replayIdx]; }
+
+  function renderReplay() {
+    const s = replayScene();
+    if (!s) return;
+    const scenes = REPLAY.scenes();
+    document.getElementById('replayBody').innerHTML =
+      '<div class="replay-head"><div><div class="cw-kicker">回 放 剧 场</div><h2>' + esc(s.t) + '</h2>' +
+      '<p>' + esc(s.act) + ' · ' + scenes.length + ' 个场景</p></div>' +
+      '<button class="close-x" id="replayClose">✕</button></div>' +
+      '<div class="replay-main"><div class="replay-screen"><canvas id="replayCanvas"></canvas>' +
+      '<div class="replay-sub" id="replaySub"></div><div class="replay-bar">' +
+      '<button class="rp-btn" id="replayPlay">▶</button>' +
+      '<span id="replayClock">0:00 / 0:00</span>' +
+      '<input type="range" id="replaySeek" min="0" max="100" value="0" step="0.1">' +
+      '<button class="rp-btn" id="replayPrev">‹</button><button class="rp-btn" id="replayNext">›</button>' +
+      '<select id="replaySpeed"><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select>' +
+      '</div></div><aside class="replay-list">' + scenes.map(function (sc, i) {
+        return '<button class="replay-item ' + (i === replayIdx ? 'on' : '') + '" data-replay="' + i + '"><b>' + esc(sc.t) + '</b><span>' + esc(sc.act) + '</span></button>';
+      }).join('') + '</aside></div>';
+
+    const cv = document.getElementById('replayCanvas');
+    replayStage = REPLAYSTAGE.mount(cv, s, {});
+    replayStage.setScene(s);
+    replayStage.render(0);
+    updateReplay();
+    bindReplay();
+  }
+
+  function bindReplay() {
+    document.getElementById('replayClose').onclick = closeReplay;
+    document.getElementById('replayPlay').onclick = toggleReplayPlay;
+    document.getElementById('replayPrev').onclick = function () { setReplayScene(REPLAY.prev(replayIdx)); };
+    document.getElementById('replayNext').onclick = function () { setReplayScene(REPLAY.next(replayIdx)); };
+    document.getElementById('replaySpeed').onchange = function () { replaySpeed = +this.value || 1; };
+    document.getElementById('replaySeek').oninput = function () {
+      replayTime = (+this.value / 100) * REPLAY.duration(replayScene());
+      updateReplay();
+    };
+    MG.$$('[data-replay]').forEach(function (b) {
+      b.onclick = function () { setReplayScene(+b.dataset.replay); };
+    });
+  }
+
+  function toggleReplayPlay() {
+    replayPlaying = !replayPlaying;
+    document.getElementById('replayPlay').textContent = replayPlaying ? '❚❚' : '▶';
+    if (replayPlaying) {
+      MG.unlockAch('replay1');
+      replayLast = performance.now();
+      replayRaf = requestAnimationFrame(tickReplay);
+      if (window.AUDIO) { AUDIO.setTheme(replayScene().theme || 'book'); AUDIO.setTension(replayScene().tension || .3); }
+      MG.AUD.sfx('page');
+    } else {
+      cancelAnimationFrame(replayRaf);
+    }
+  }
+
+  function tickReplay(ts) {
+    if (!replayPlaying) return;
+    const dt = Math.min(.08, (ts - replayLast) / 1000);
+    replayLast = ts;
+    replayTime += dt * replaySpeed;
+    const d = REPLAY.duration(replayScene());
+    if (replayTime >= d) { replayTime = d; replayPlaying = false; document.getElementById('replayPlay').textContent = '▶'; }
+    updateReplay();
+    if (replayPlaying) replayRaf = requestAnimationFrame(tickReplay);
+  }
+
+  function updateReplay() {
+    const s = replayScene();
+    if (!s) return;
+    const d = REPLAY.duration(s) || 1;
+    const line = REPLAY.lineAt(s, replayTime);
+    const sub = document.getElementById('replaySub');
+    if (sub) {
+      sub.innerHTML = line ? (line.who ? '<b>' + esc(line.who) + '</b>' : '') + '<span>' + esc(line.t) + '</span>' : '';
+      sub.classList.toggle('on', !!line);
+    }
+    if (replayStage) replayStage.render(replayTime);
+    const clock = document.getElementById('replayClock');
+    if (clock) clock.textContent = fmtSec(replayTime) + ' / ' + fmtSec(d);
+    const seek = document.getElementById('replaySeek');
+    if (seek) seek.value = String((replayTime / d) * 100);
+  }
+  function fmtSec(t) { const s = Math.max(0, Math.floor(t)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+  function setReplayScene(i) {
+    replayIdx = Math.max(0, Math.min(REPLAY.scenes().length - 1, i));
+    replayTime = 0; replayPlaying = false;
+    renderReplay();
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -3319,7 +3432,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.2 · 41 节 · 45 场景 · 94 条线索 · 62 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.3 · 41 节 · 45 场景 · 94 条线索 · 63 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -3406,7 +3519,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.2') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.3') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -3437,7 +3550,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -3505,6 +3618,7 @@ const UI = (function () {
         else if (a === 'ngplus') openNGPlus();
         else if (a === 'workshop') openWorkshop();
         else if (a === 'town') openTown();
+        else if (a === 'replay') openReplay();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -3539,6 +3653,8 @@ const UI = (function () {
     if (help) help.onclick = function (e) { if (e.target === help) closeHelp(); };
     const town = document.getElementById('town');
     if (town) town.onclick = function (e) { if (e.target === town) closeTown(); };
+    const replay = document.getElementById('replay');
+    if (replay) replay.onclick = function (e) { if (e.target === replay) closeReplay(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -3593,6 +3709,8 @@ const UI = (function () {
     closeWorkshop: closeWorkshop,
     openTown: openTown,
     closeTown: closeTown,
+    openReplay: openReplay,
+    closeReplay: closeReplay,
     openHelp: openHelp,
     closeHelp: closeHelp,
     openGallery: openGallery,
