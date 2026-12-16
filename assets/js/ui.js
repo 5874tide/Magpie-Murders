@@ -270,6 +270,7 @@ const UI = (function () {
     document.getElementById('tGallery').onclick = openEnds;
     document.getElementById('tArt').onclick = openGallery;
     document.getElementById('tAbout').onclick = openAbout;
+    if (window.LIVEART) LIVEART.title();
     MG.AUD.sfx('page');
   }
 
@@ -348,8 +349,8 @@ const UI = (function () {
     const artSrc = ch.art || act.art;
     const artHtml = (MG.settings.art && artSrc)
       ? '<div class="chapter-art"><img src="' + esc(artSrc) + '" alt="">' +
-      '<span class="frameline">' + esc(act.no || '') + '</span>' +
-      '<span class="cap">' + esc(act.artCap || '') + '</span></div>'
+      '<span class="frameline">第 ' + (i + 1) + ' 节</span>' +
+      '<span class="cap">' + esc(ch.title || act.name || '') + '</span></div>'
       : '';
     if (ch.act === 4 && !MG.flag('entered_nightmare')) {
       MG.setFlag('entered_nightmare');
@@ -514,6 +515,13 @@ const UI = (function () {
         div.innerHTML = '<b>English guide</b><span>' + esc(sum) + '</span>';
         paper.appendChild(div);
       }
+    }
+    if (window.LIVEART) LIVEART.chapter(ch);
+    const artEl = document.querySelector('.chapter-art');
+    if (artEl) {
+      artEl.onclick = function () { openImageView('ch' + i); };
+      const nextCh = CHAPTERS[i + 1];
+      if (nextCh && nextCh.art) { const pre = new Image(); pre.src = nextCh.art; }
     }
   }
 
@@ -1344,7 +1352,10 @@ const UI = (function () {
     if (GALLERY.every(function (g) { return MG.needOk(g.need || {}); })) MG.unlockAch('galleryall');
   }
 
-  function openGallery() {
+  let galleryTab = 'all';
+
+  function openGallery(tab) {
+    if (tab) galleryTab = tab;
     const okCount = GALLERY.filter(g => MG.needOk(g.need)).length;
     const cards = GALLERY.map(function (g) {
       const ok = MG.needOk(g.need);
@@ -1353,12 +1364,46 @@ const UI = (function () {
         '<div class="gcap"><b>' + (ok ? esc(g.t) : '？？？') + '</b>' +
         '<span>' + (ok ? esc(g.cap) : '尚未解锁') + '</span></div></button>';
     }).join('');
+    const maxCh = MG.state.maxChapter || 0;
+    const chCards = CHAPTERS.map(function (c, i) {
+      const ok = i <= maxCh;
+      return '<button class="gallery-card ' + (ok ? '' : 'locked') + '" data-gid="ch' + i + '">' +
+        '<div class="gimg"><img src="' + esc(c.art || 'assets/img/cover.jpg') + '" alt="' + esc(c.title) + '"></div>' +
+        '<div class="gcap"><b>' + (ok ? esc('第 ' + (i + 1) + ' 节 · ' + c.title) : '？？？') + '</b>' +
+        '<span>' + (ok ? esc(c.sub || c.actTitle || '') : '尚未读到') + '</span></div></button>';
+    }).join('');
+    const clueCards = Object.keys(CLUES).map(function (id) {
+      const c = CLUES[id];
+      return '<button class="gallery-card clue-gcard" data-gid="' + esc(id) + '">' +
+        '<div class="gimg"><img src="' + esc(c.img || 'assets/img/cover.jpg') + '" alt="' + esc(c.t) + '"></div>' +
+        '<div class="gcap"><b>' + esc(c.t) + '</b><span>' + esc(CLUE_GROUPS[c.g] || '') + '</span></div></button>';
+    }).join('');
+    const townCards = TOWN_LOCATIONS.map(function (l) {
+      return '<button class="gallery-card town-gcard" data-gid="town_' + esc(l.id) + '">' +
+        '<div class="gimg"><img src="' + esc(l.img) + '" alt="' + esc(l.n) + '"></div>' +
+        '<div class="gcap"><b>' + esc(l.n) + '</b><span>' + esc(l.desc) + '</span></div></button>';
+    }).join('');
+    const tabs = [['all', '画册 · 章节'], ['clues', '线索卡 · 94'], ['town', '青梧镇 · 20']].map(function (t) {
+      return '<button class="tab ' + (galleryTab === t[0] ? 'on' : '') + '" data-gtab="' + t[0] + '">' + t[1] + '</button>';
+    }).join('');
+    let body = '';
+    if (galleryTab === 'clues') body = '<div class="gallery-grid gallery-clues">' + clueCards + '</div>';
+    else if (galleryTab === 'town') body = '<div class="gallery-grid gallery-towns">' + townCards + '</div>';
+    else body = '<div class="gallery-grid">' + cards + '</div>' +
+      '<div class="gallery-sep"><b>章 节 画 板</b><span>四十一节 · 每节一张</span></div>' +
+      '<div class="gallery-grid gallery-chapters">' + chCards + '</div>';
     openDrawer(head('画 册', okCount + ' / ' + GALLERY.length + ' · 程序化油画') +
+      '<div class="tabs">' + tabs + '</div>' +
       '<p style="font-size:11.5px;color:var(--ink-soft);line-height:1.9;margin-bottom:14px">' +
       '这些画不是素材库里的图片，是算法一笔一笔画出来的：先铺雾与光，再沿结构擦出笔触，最后罩染、龟裂、上光。</p>' +
-      '<div class="gallery-grid">' + cards + '</div>' +
+      '<div class="gallery-tools"><button class="btn small gold" id="galleryShow">▶ 放映全部</button><span>' +
+      (typeof SLIDESHOW !== 'undefined' ? SLIDESHOW.list().length : (GALLERY.length + CHAPTERS.length)) + ' 幅画面 · 自动换片</span></div>' +
+      body +
       '<div style="margin-top:16px;font-size:10.5px;color:var(--ink-dim);letter-spacing:1px;line-height:1.9">' +
-      '画册随进度解锁。点击画作可以放大查看。</div>');
+      '画册随进度解锁。点击画作可以放大查看。线索卡与街区照片可直接浏览。</div>');
+    MG.$$('[data-gtab]').forEach(function (b) {
+      b.onclick = function () { openGallery(b.dataset.gtab); };
+    });
     MG.$$('[data-gid]').forEach(function (b) {
       if (b.classList.contains('locked')) {
         b.onclick = function () { MG.toast('这幅画还没有出现在你的故事里。'); };
@@ -1366,22 +1411,171 @@ const UI = (function () {
       }
       b.onclick = function () { openImageView(b.dataset.gid); };
     });
+    const gs = document.getElementById('galleryShow');
+    if (gs) gs.onclick = openShow;
+  }
+
+  let gvList = [], gvIdx = 0, gvZoom = 1, gvX = 0, gvY = 0, gvOpen = false;
+
+  function buildViewerList() {
+    const out = [];
+    if (typeof SLIDESHOW !== 'undefined') return SLIDESHOW.list();
+    GALLERY.forEach(function (g) {
+      if (MG.needOk(g.need)) out.push({ id: g.id, src: g.src, t: g.t, d: g.d, cap: g.cap });
+    });
+    CHAPTERS.forEach(function (c, i) {
+      if (i <= (MG.state.maxChapter || 0)) out.push({ id: 'ch' + i, src: c.art, t: '第 ' + (i + 1) + ' 节 · ' + c.title, d: c.sub || c.actTitle || '', cap: c.actTitle || '' });
+    });
+    return out;
   }
 
   function openImageView(id) {
-    const g = GALLERY.filter(x => x.id === id)[0];
+    gvList = buildViewerList();
+    let g = gvList.filter(function (x) { return x.id === id; })[0];
+    if (!g) {
+      const i = id.indexOf('ch') === 0 ? +id.slice(2) : -1;
+      if (CHAPTERS[i]) g = { id: id, src: CHAPTERS[i].art, t: '第 ' + (i + 1) + ' 节 · ' + CHAPTERS[i].title, d: CHAPTERS[i].sub || CHAPTERS[i].actTitle || '', cap: CHAPTERS[i].actTitle || '' };
+      else g = GALLERY.filter(function (x) { return x.id === id; })[0];
+    }
     if (!g) return;
+    if (!gvList.some(function (x) { return x.id === g.id; })) gvList.unshift(g);
+    gvIdx = gvList.findIndex(function (x) { return x.id === g.id; });
+    gvZoom = 1; gvX = 0; gvY = 0;
     let v = document.getElementById('gv');
     if (!v) {
       v = document.createElement('div');
       v.id = 'gv';
       v.className = 'gallery-viewer';
       document.body.appendChild(v);
-      v.onclick = function () { v.classList.remove('open'); };
     }
-    v.innerHTML = '<img src="' + esc(g.src) + '" alt="">' +
-      '<div class="gv-cap">' + esc(g.t) + ' · ' + esc(g.d) + '</div>';
+    gvOpen = true;
+    renderGalleryViewer();
     v.classList.add('open');
+  }
+
+  function renderGalleryViewer() {
+    const v = document.getElementById('gv');
+    if (!v) return;
+    const g = gvList[gvIdx];
+    if (!g) return;
+    v.innerHTML =
+      '<div class="gv-stage" id="gvStage"><img id="gvImg" src="' + esc(g.src) + '" alt="" style="transform:translate(' + gvX + 'px,' + gvY + 'px) scale(' + gvZoom + ')"></div>' +
+      '<div class="gv-top"><span class="gv-count">' + (gvIdx + 1) + ' / ' + gvList.length + '</span>' +
+      '<button class="gv-x" id="gvClose">✕</button></div>' +
+      (gvList.length > 1 ? '<button class="gv-nav gv-prev" id="gvPrev">‹</button><button class="gv-nav gv-next" id="gvNext">›</button>' : '') +
+      '<div class="gv-bar"><button id="gvOut">−</button><span id="gvPct">' + Math.round(gvZoom * 100) + '%</span>' +
+      '<button id="gvIn">＋</button><button id="gvReset" class="gv-reset">重置</button></div>' +
+      '<div class="gv-cap"><b>' + esc(g.t) + '</b><span>' + esc(g.d || g.cap || '') + '</span></div>';
+    v.onclick = function (e) { if (e.target === v || e.target.id === 'gvStage') closeGalleryViewer(); };
+    document.getElementById('gvClose').onclick = closeGalleryViewer;
+    const prev = document.getElementById('gvPrev');
+    if (prev) prev.onclick = function (e) { e.stopPropagation(); gvStep(-1); };
+    const next = document.getElementById('gvNext');
+    if (next) next.onclick = function (e) { e.stopPropagation(); gvStep(1); };
+    document.getElementById('gvIn').onclick = function () { gvZoom = Math.min(3, gvZoom + .2); applyGalleryZoom(); };
+    document.getElementById('gvOut').onclick = function () { gvZoom = Math.max(.55, gvZoom - .2); applyGalleryZoom(); };
+    document.getElementById('gvReset').onclick = function () { gvZoom = 1; gvX = 0; gvY = 0; applyGalleryZoom(); };
+    const stage = document.getElementById('gvStage');
+    let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
+    stage.onpointerdown = function (e) { dragging = true; sx = e.clientX; sy = e.clientY; ox = gvX; oy = gvY; stage.setPointerCapture && stage.setPointerCapture(e.pointerId); };
+    stage.onpointermove = function (e) { if (!dragging) return; gvX = ox + (e.clientX - sx); gvY = oy + (e.clientY - sy); applyGalleryZoom(); };
+    stage.onpointerup = function () { dragging = false; };
+    stage.onpointercancel = function () { dragging = false; };
+    stage.onwheel = function (e) { e.preventDefault(); gvZoom = Math.max(.55, Math.min(3, gvZoom + (e.deltaY < 0 ? .12 : -.12))); applyGalleryZoom(); };
+  }
+
+  function applyGalleryZoom() {
+    const img = document.getElementById('gvImg');
+    const pct = document.getElementById('gvPct');
+    if (img) img.style.transform = 'translate(' + gvX + 'px,' + gvY + 'px) scale(' + gvZoom + ')';
+    if (pct) pct.textContent = Math.round(gvZoom * 100) + '%';
+  }
+  function gvStep(dir) {
+    if (!gvList.length) return;
+    gvIdx = (gvIdx + dir + gvList.length) % gvList.length;
+    gvZoom = 1; gvX = 0; gvY = 0;
+    renderGalleryViewer();
+  }
+  function closeGalleryViewer() {
+    const v = document.getElementById('gv');
+    if (v) v.classList.remove('open');
+    gvOpen = false;
+  }
+  document.addEventListener('keydown', function (e) {
+    if (!gvOpen) return;
+    if (e.key === 'Escape') { e.preventDefault(); closeGalleryViewer(); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); gvStep(-1); }
+    else if (e.key === 'ArrowRight') { e.preventDefault(); gvStep(1); }
+    else if (e.key === '+' || e.key === '=') { gvZoom = Math.min(3, gvZoom + .15); applyGalleryZoom(); }
+    else if (e.key === '-') { gvZoom = Math.max(.55, gvZoom - .15); applyGalleryZoom(); }
+  });
+
+  /* ---------------- 放映厅 ---------------- */
+  let showList = [], showIdx = 0, showTimer = 0, showSpeed = 7, showPlaying = false;
+
+  function openShow() {
+    if (typeof SLIDESHOW === 'undefined') { MG.toast('放映模块未加载。'); return; }
+    showList = SLIDESHOW.list();
+    if (!showList.length) { MG.toast('还没有可放映的画面。'); return; }
+    showIdx = 0; showPlaying = true;
+    renderShow();
+    document.getElementById('show').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    playShow();
+    MG.AUD.sfx('page');
+  }
+  function closeShow() {
+    clearTimeout(showTimer);
+    showPlaying = false;
+    document.getElementById('show').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function playShow() {
+    clearTimeout(showTimer);
+    if (!showPlaying) return;
+    showTimer = setTimeout(function () {
+      if (!showPlaying) return;
+      setShow((showIdx + 1) % showList.length);
+    }, showSpeed * 1000);
+  }
+  function setShow(i) {
+    showIdx = Math.max(0, Math.min(showList.length - 1, i));
+    renderShow();
+    playShow();
+  }
+  function renderShow() {
+    const it = showList[showIdx];
+    if (!it) return;
+    const stage = document.getElementById('showStage');
+    stage.innerHTML = '<img class="show-img" src="' + esc(it.src) + '" alt="' + esc(it.t) + '">' +
+      '<div class="show-shade"></div>';
+    const dots = showList.map(function (x, i) {
+      return '<button class="show-dot ' + (i === showIdx ? 'on' : '') + '" data-show="' + i + '" aria-label="第 ' + (i + 1) + ' 张"></button>';
+    }).join('');
+    document.getElementById('showUi').innerHTML =
+      '<div class="show-top"><div class="show-label">放 映 厅 · ' + (showIdx + 1) + ' / ' + showList.length + '</div>' +
+      '<button class="close-x" id="showClose">✕</button></div>' +
+      '<div class="show-caption"><b>' + esc(it.t) + '</b><span>' + esc(it.d || it.cap || '') + '</span></div>' +
+      '<div class="show-controls"><button class="rp-btn" id="showPrev">‹</button>' +
+      '<button class="rp-btn" id="showPlay">' + (showPlaying ? '❚❚' : '▶') + '</button>' +
+      '<button class="rp-btn" id="showNext">›</button>' +
+      '<select id="showSpeed"><option value="4">4s</option><option value="7">7s</option><option value="12">12s</option></select>' +
+      '<div class="show-progress"><i style="animation-duration:' + showSpeed + 's"></i></div>' + dots + '</div>';
+    const speed = document.getElementById('showSpeed');
+    if (speed) speed.value = String(showSpeed);
+    document.getElementById('showClose').onclick = closeShow;
+    document.getElementById('showPlay').onclick = function () {
+      showPlaying = !showPlaying;
+      renderShow(); playShow();
+    };
+    document.getElementById('showPrev').onclick = function () { setShow((showIdx - 1 + showList.length) % showList.length); };
+    document.getElementById('showNext').onclick = function () { setShow((showIdx + 1) % showList.length); };
+    document.getElementById('showSpeed').onchange = function () {
+      showSpeed = +this.value || 7; renderShow(); playShow();
+    };
+    MG.$$('[data-show]').forEach(function (b) {
+      b.onclick = function () { setShow(+b.dataset.show); };
+    });
   }
 
   /* ---------------- 随时对话 ---------------- */
@@ -1536,8 +1730,10 @@ const UI = (function () {
     const cards = keys.map(function (id) {
       const c = CLUES[id], has = MG.hasClue(id);
       if (!has) return '<div class="clue-card locked"><b>？？？</b><span>' + esc(CLUE_GROUPS[c.g] || '') + ' · 尚未发现</span></div>';
-      return '<div class="clue-card ' + (c.g === 'synth' ? 'synth' : '') + '"><b>' + esc(c.t) + '</b><span>' + esc(c.d) + '</span>' +
-        '<span class="src">' + esc(CLUE_GROUPS[c.g] || '') + '</span></div>';
+      return '<div class="clue-card ' + (c.g === 'synth' ? 'synth' : '') + '">' +
+        (c.img ? '<img class="clue-thumb" src="' + esc(c.img) + '" alt="" loading="lazy">' : '') +
+        '<div class="clue-body"><b>' + esc(c.t) + '</b><span>' + esc(c.d) + '</span>' +
+        '<span class="src">' + esc(CLUE_GROUPS[c.g] || '') + '</span></div></div>';
     }).join('');
     const got = keys.filter(function (id) { return MG.hasClue(id); }).length;
     openDrawer(head('线 索 本', got + ' / ' + keys.length + ' · 已入册') +
@@ -1699,10 +1895,11 @@ const UI = (function () {
       if (c.act >= 6 && !afterOpen) return;
       const locked = i > (MG.state.maxChapter || 0);
       const actHead = (c.act !== lastAct) ? (function () { lastAct = c.act; const a = ACTS[c.act]; return '<div class="group-title">' + esc(a.no + ' · ' + a.name) + '<span class="cnt">' + esc(a.sub) + '</span></div>'; })() : '';
-      rows.push(actHead + '<button class="opt" data-i="' + i + '" ' + (locked ? 'disabled' : '') + ' style="display:block;width:100%;margin-bottom:7px;opacity:' + (locked ? '.4' : '1') + '">' +
-        '<b style="font-size:13px;letter-spacing:1px">' + esc(c.n) + ' · ' + esc(c.title) + '</b>' +
-        (c.puzzle && MG.solved(c.puzzle.id) ? '<span class="sub">✓ 谜题已解</span>' : (locked ? '<span class="sub">未解锁</span>' : '')) +
-        '</button>');
+      rows.push(actHead + '<button class="opt chap-row" data-i="' + i + '" ' + (locked ? 'disabled' : '') + ' style="width:100%;margin-bottom:7px;opacity:' + (locked ? '.42' : '1') + '">' +
+        '<img class="chap-thumb" src="' + esc(c.art || 'assets/img/cover.jpg') + '" alt="">' +
+        '<span class="chap-text"><b>' + esc(c.n) + ' · ' + esc(c.title) + '</b>' +
+        (c.puzzle && MG.solved(c.puzzle.id) ? '<span class="sub">✓ 谜题已解</span>' : (locked ? '<span class="sub">未解锁</span>' : '<span class="sub">' + esc(c.sub || c.actTitle || '') + '</span>')) +
+        '</span></button>');
     });
     const canPast = afterOpen && !pastOpen && MG.meta.ends && (MG.meta.ends.e11 || MG.meta.ends.e12);
     const canReader = pastOpen && !readerOpen && MG.meta.ends && MG.meta.ends.e13;
@@ -1827,7 +2024,12 @@ const UI = (function () {
 
   function cwCard(e, placed) {
     const ok = MG.needOk(e.need || {});
+    const yearArt = {
+      1947: 'assets/img/bridge.jpg', 1984: 'assets/img/stairs84.jpg',
+      2011: 'assets/img/manor.jpg', 2024: 'assets/img/ruin.jpg', 2025: 'assets/img/library.jpg'
+    };
     return '<button class="cw-card ' + (placed ? 'placed ' : '') + (ok ? '' : 'locked') + '" ' +
+      'style="--cw-art:url(\'' + (yearArt[e.y] || 'assets/img/cover.jpg') + '\')" ' +
       'data-card="' + esc(e.id) + '" data-year="' + e.y + '" draggable="' + (ok && !placed ? 'true' : 'false') + '" ' +
       (ok ? '' : 'disabled') + '>' +
       '<b>' + esc(e.t) + '</b>' +
@@ -3027,7 +3229,7 @@ const UI = (function () {
       ['M', '地图'], ['C', '线索'], ['I', '证物'], ['D', '推演'], ['G', '画册'],
       ['T', '对话'], ['L', '回顾'], ['H', '夜巡'], ['Y', '全案红线'], ['K', '档案'],
       ['J', '对质'], ['B', '读书会'], ['V', '法证'], ['U', '混音'], ['P', '存档'],
-      ['O', '二周目'], ['W', '工坊'], ['Esc', '关闭当前面板'], ['空格', '跳过打字']
+      ['O', '二周目'], ['W', '工坊'], ['S', '放映厅'], ['Esc', '关闭当前面板'], ['空格', '跳过打字']
     ];
     document.getElementById('helpBody').innerHTML =
       '<div class="help-head"><div><div class="cw-kicker">操 作 与 无 障 碍</div><h2>快 捷 键</h2>' +
@@ -3136,7 +3338,7 @@ const UI = (function () {
       const hs = TOWN.interiorHotspots(townSel);
       const shop = TOWN.shopAt(townSel);
       main = '<div class="town-main"><div class="town-map town-interior"><canvas id="townInterior"></canvas></div>' +
-        '<aside class="town-side"><div class="town-place"><h3>' + esc(loc.n) + '</h3><p>' + esc(loc.desc) + '</p></div>' +
+        '<aside class="town-side"><div class="town-place"><div class="town-photo"><img src="' + esc(loc.interiorImg) + '" alt=""></div><h3>' + esc(loc.n) + '</h3><p>' + esc(loc.desc) + '</p></div>' +
         '<button class="btn tiny ghost" id="townLeave">回 到 街 上</button>' + comHtml +
         (hs.length ? '<div class="town-label">可查看</div>' + hs.map(function (h, i) {
           return '<button class="town-note" data-townhot="' + i + '"><b>' + esc(h.n) + '</b><span>' + esc(h.d) + '</span></button>';
@@ -3153,7 +3355,7 @@ const UI = (function () {
         '</aside></div>';
     } else {
       main = '<div class="town-main"><div class="town-map"><canvas id="townMap"></canvas></div>' +
-        '<aside class="town-side">' + eventHtml + '<div class="town-place"><h3>' + esc(loc.n) + '</h3><p>' + esc(loc.desc) + '</p></div>' +
+        '<aside class="town-side">' + eventHtml + '<div class="town-place"><div class="town-photo"><img src="' + esc(loc.img) + '" alt=""></div><h3>' + esc(loc.n) + '</h3><p>' + esc(loc.desc) + '</p></div>' +
         '<button class="btn tiny gold" id="townEnter">进 入 内 景</button>' + comHtml +
         (npcs.length ? '<div class="town-label">在场</div>' + npcs.map(function (n, i) {
           return '<button class="town-npc" data-townnpc="' + i + '"><img src="' + esc(n.img) + '" alt="">' +
@@ -3519,6 +3721,115 @@ const UI = (function () {
     };
   }
 
+  /* ---------------- 挑战模式 ---------------- */
+  let chRun = null, chTimer = 0, chAnswered = false;
+
+  function openChallenge() {
+    if (typeof CHALLENGE === 'undefined') { MG.toast('挑战模块未加载。'); return; }
+    chRun = null; chAnswered = false;
+    renderChallengeMenu();
+    document.getElementById('challenge').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+  function closeChallenge() {
+    clearInterval(chTimer); chTimer = 0; chRun = null;
+    document.getElementById('challenge').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+
+  function renderChallengeMenu() {
+    const modes = CHALLENGE.modes;
+    const b = CHALLENGE.board();
+    document.getElementById('challengeBody').innerHTML =
+      '<div class="ch-head"><div><div class="cw-kicker">挑 战 模 式</div><h2>限 时 读 者</h2>' +
+      '<p>程序化案件 · 本地排行榜 · 无提示</p></div><button class="close-x" id="chClose">✕</button></div>' +
+      '<div class="ch-body"><div class="ch-left"><div class="ch-label">选择模式</div><div class="ch-modes">' +
+      Object.keys(modes).map(function (k) {
+        const m = modes[k];
+        return '<button class="ch-mode" data-chmode="' + k + '"><b>' + esc(m.t) + '</b><span>' + esc(m.d) + '</span>' +
+          '<em>' + m.rounds + ' 案 · ' + m.limit + ' 秒 · ' + (m.clues === 'one' ? '单线索' : '全线索') + '</em></button>';
+      }).join('') + '</div></div>' +
+      '<aside class="ch-right"><div class="ch-label">本地榜</div>' +
+      (b.length ? b.slice(0, 8).map(function (r, i) {
+        return '<div class="ch-rank"><b>' + (i + 1) + '</b><span>' + esc((CHALLENGE.modes[r.mode] || {}).t || r.mode) + '</span><em>' + r.score + '</em></div>';
+      }).join('') : '<div class="ch-empty">还没有记录。</div>') +
+      '<div class="ch-note">计时结束会自动结算。答错扣 25 分，答对按剩余时间加分。</div></aside></div>';
+    document.getElementById('chClose').onclick = closeChallenge;
+    MG.$$('[data-chmode]').forEach(function (btn) {
+      btn.onclick = function () { startChallenge(btn.dataset.chmode); };
+    });
+  }
+
+  function startChallenge(mode) {
+    chRun = CHALLENGE.create(mode);
+    chAnswered = false;
+    renderChallengeRun();
+    clearInterval(chTimer);
+    chTimer = setInterval(function () {
+      if (!chRun || chRun.done) return;
+      if (CHALLENGE.remaining(chRun) <= 0) { finishChallenge(); return; }
+      const el = document.getElementById('chTimer');
+      if (el) el.textContent = CHALLENGE.remaining(chRun) + 's';
+    }, 1000);
+  }
+
+  function renderChallengeRun() {
+    if (!chRun) return;
+    const cur = chRun.cases[chRun.index];
+    if (!cur) { finishChallenge(); return; }
+    const c = cur.case;
+    const clues = cur.clues.map(function (cl) {
+      return '<div class="ch-clue"><b>' + esc(cl.type) + '</b><span>' + esc(cl.text || '') + '</span></div>';
+    }).join('');
+    document.getElementById('challengeBody').innerHTML =
+      '<div class="ch-head"><div><div class="cw-kicker">' + esc(chRun.t) + ' · 第 ' + (chRun.index + 1) + ' / ' + chRun.total + ' 案</div>' +
+      '<h2>' + esc(c.victim.n) + ' 之 死</h2><p>' + esc(CASE_DATA.rooms[c.crimeRoom].n) + ' · ' + esc(CASE_DATA.times[c.crimeTime]) + ' · ' + esc(c.weapon) + '</p></div>' +
+      '<div class="ch-hud"><div><b id="chTimer">' + CHALLENGE.remaining(chRun) + 's</b><span>剩余</span></div>' +
+      '<div><b>' + chRun.score + '</b><span>得分</span></div><button class="close-x" id="chClose">✕</button></div></div>' +
+      '<div class="ch-body"><div class="ch-left"><div class="ch-label">线索</div><div class="ch-clues">' + clues + '</div></div>' +
+      '<aside class="ch-right"><div class="ch-label">指认凶手</div><div class="ch-suspects">' +
+      c.suspects.map(function (s, i) {
+        return '<button class="ch-sus" data-chsus="' + i + '"><img src="' + esc(s.img) + '" alt=""><b>' + esc(s.n) + '</b><span>' + esc(s.role) + '</span></button>';
+      }).join('') + '</div><div class="ch-msg" id="chMsg"></div></aside></div>';
+    document.getElementById('chClose').onclick = closeChallenge;
+    MG.$$('[data-chsus]').forEach(function (b) {
+      b.onclick = function () {
+        if (chAnswered) return;
+        chAnswered = true;
+        const r = CHALLENGE.answer(chRun, +b.dataset.chsus);
+        const msg = document.getElementById('chMsg');
+        msg.className = 'ch-msg ' + (r.right ? 'ok' : 'bad');
+        msg.textContent = r.right ? '对了。' : '错了。凶手是 ' + chRun.cases[chRun.index - 1].case.suspects[r.culprit].n + '。';
+        MG.$$('[data-chsus]').forEach(function (x) { x.disabled = true; });
+        setTimeout(function () {
+          if (!chRun) return;
+          if (r.done) finishChallenge(); else { chAnswered = false; renderChallengeRun(); }
+        }, 900);
+      };
+    });
+  }
+
+  function finishChallenge() {
+    clearInterval(chTimer); chTimer = 0;
+    if (!chRun) return;
+    const rec = CHALLENGE.finish(chRun);
+    const b = CHALLENGE.board();
+    const rank = b.findIndex(function (x) { return x.at === rec.at && x.mode === rec.mode; }) + 1;
+    document.getElementById('challengeBody').innerHTML =
+      '<div class="ch-head"><div><div class="cw-kicker">结 算</div><h2>' + rec.score + ' 分</h2>' +
+      '<p>' + esc(chRun.t) + ' · 正确 ' + rec.correct + ' / ' + rec.total + '</p></div><button class="close-x" id="chClose">✕</button></div>' +
+      '<div class="ch-result"><div class="ch-big">' + rec.score + '</div><div class="ch-sub">本地排名 ' + (rank || '—') + '</div>' +
+      '<div class="actions"><button class="btn gold" id="chAgain">再 来 一 局</button><button class="btn ghost" id="chMenu">回 到 模 式</button></div>' +
+      '<div class="ch-label">本地榜</div>' + b.slice(0, 8).map(function (r, i) {
+        return '<div class="ch-rank"><b>' + (i + 1) + '</b><span>' + esc((CHALLENGE.modes[r.mode] || {}).t || r.mode) + '</span><em>' + r.score + '</em></div>';
+      }).join('') + '</div>';
+    document.getElementById('chClose').onclick = closeChallenge;
+    document.getElementById('chAgain').onclick = function () { startChallenge(chRun.mode); };
+    document.getElementById('chMenu').onclick = function () { chRun = null; renderChallengeMenu(); };
+    MG.AUD.sfx('page');
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -3577,7 +3888,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.4 · 41 节 · 45 场景 · 94 条线索 · 64 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.6 · 视觉重制 · 41 节 · 210 幅图 · 66 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -3664,7 +3975,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.4') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.6') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -3695,7 +4006,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -3725,6 +4036,7 @@ const UI = (function () {
     // 顶栏按钮只在渲染后绑定一次
     if (!render.bound) {
       bindTopbar();
+      if (window.ATELIER) ATELIER.init();
       render.bound = true;
     }
     MG.checkDeduceReady();
@@ -3765,6 +4077,7 @@ const UI = (function () {
         else if (a === 'town') openTown();
         else if (a === 'replay') openReplay();
         else if (a === 'mods') openMods();
+        else if (a === 'challenge') openChallenge();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -3803,6 +4116,8 @@ const UI = (function () {
     if (replay) replay.onclick = function (e) { if (e.target === replay) closeReplay(); };
     const mods = document.getElementById('mods');
     if (mods) mods.onclick = function (e) { if (e.target === mods) closeMods(); };
+    const challenge = document.getElementById('challenge');
+    if (challenge) challenge.onclick = function (e) { if (e.target === challenge) closeChallenge(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -3861,6 +4176,10 @@ const UI = (function () {
     closeReplay: closeReplay,
     openMods: openMods,
     closeMods: closeMods,
+    openChallenge: openChallenge,
+    closeChallenge: closeChallenge,
+    openShow: openShow,
+    closeShow: closeShow,
     openHelp: openHelp,
     closeHelp: closeHelp,
     openGallery: openGallery,
