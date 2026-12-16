@@ -47,6 +47,7 @@
       const spot = document.getElementById('spot');
       const jigsaw = document.getElementById('jigsaw');
       const story = document.getElementById('story');
+      const studio = document.getElementById('studio');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
@@ -69,8 +70,10 @@
       const spotOpen = spot && spot.classList.contains('open');
       const jigOpen = jigsaw && jigsaw.classList.contains('open');
       const storyOpen = story && story.classList.contains('open');
+      const studioOpen = studio && studio.classList.contains('open');
       if (e.key === 'Escape') {
-        if (storyOpen) { UI.closeStory(); }
+        if (studioOpen) { UI.closeStudio(); }
+        else if (storyOpen) { UI.closeStory(); }
         else if (jigOpen) { UI.closeJigsaw(); }
         else if (spotOpen) { UI.closeSpot(); }
         else if (memOpen) { UI.closeMemory(); }

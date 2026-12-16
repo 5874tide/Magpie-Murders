@@ -4242,6 +4242,94 @@ const UI = (function () {
     };
   }
 
+  /* ---------------- 夜绘画室 ---------------- */
+  let studioState = null, studioRAF = 0, studioCanvas = null, studioCtx = null;
+
+  function openStudio(preset) {
+    if (typeof ARTSTUDIO === 'undefined') { MG.toast('画室模块未加载。'); return; }
+    document.getElementById('studio').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    studioState = ARTSTUDIO.create(preset || 'manor');
+    renderStudio();
+    studioLoop();
+    MG.AUD.sfx('page');
+  }
+  function closeStudio() {
+    if (studioRAF) (window.cancelAnimationFrame || clearTimeout)(studioRAF);
+    studioRAF = 0; studioState = null; studioCanvas = null; studioCtx = null;
+    document.getElementById('studio').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function renderStudio() {
+    if (!studioState) return;
+    const s = studioState;
+    const presets = ARTSTUDIO.presets.map(function (p) {
+      return '<button class="studio-preset ' + (s.preset.id === p.id ? 'on' : '') + '" data-studio-preset="' + p.id + '">' + esc(p.name) + '</button>';
+    }).join('');
+    document.getElementById('studioBody').innerHTML =
+      '<div class="studio-head"><div><div class="cw-kicker">夜 绘 画 室</div><h2>' + esc(s.preset.name) + '</h2>' +
+      '<p>实时绘制 · 可调天气、雾与速度</p></div>' +
+      '<button class="close-x" id="studioClose">✕</button></div>' +
+      '<div class="studio-main"><canvas id="studioCanvas" width="1280" height="720" aria-label="程序化场景"></canvas></div>' +
+      '<div class="studio-tools"><div class="studio-presets">' + presets + '</div>' +
+      '<label>雨 <input type="range" id="studioWeather" min="0" max="100" value="' + s.weather + '"></label>' +
+      '<label>雾 <input type="range" id="studioFog" min="0" max="100" value="' + s.fog + '"></label>' +
+      '<label>速度 <input type="range" id="studioSpeed" min="0" max="100" value="' + s.speed + '"></label>' +
+      '<button class="btn tiny ghost" id="studioNew">重 绘</button>' +
+      '<button class="btn tiny ghost" id="studioPlay">暂停</button>' +
+      '<button class="btn tiny gold" id="studioSave">保存 PNG</button></div></div>';
+    studioCanvas = document.getElementById('studioCanvas');
+    studioCtx = studioCanvas && studioCanvas.getContext ? studioCanvas.getContext('2d') : null;
+    document.getElementById('studioClose').onclick = closeStudio;
+    const ss = studioState;
+    const bindSlider = function (id, key) {
+      const el = document.getElementById(id);
+      if (el) el.oninput = function () { ARTSTUDIO.setParam(ss, key, +el.value); };
+    };
+    bindSlider('studioWeather', 'weather');
+    bindSlider('studioFog', 'fog');
+    bindSlider('studioSpeed', 'speed');
+    MG.$$('[data-studio-preset]').forEach(function (b) {
+      b.onclick = function () {
+        ARTSTUDIO.setParam(ss, 'preset', b.dataset.studioPreset);
+        studioState = ss;
+        renderStudio();
+      };
+    });
+    document.getElementById('studioNew').onclick = function () {
+      ARTSTUDIO.setParam(ss, 'seed', Date.now() & 0xffff);
+      renderStudio();
+    };
+    document.getElementById('studioPlay').onclick = function () {
+      ss.playing = !ss.playing;
+      this.textContent = ss.playing ? '暂停' : '播放';
+      if (ss.playing) studioLoop(); else if (studioRAF) (window.cancelAnimationFrame || clearTimeout)(studioRAF);
+    };
+    document.getElementById('studioSave').onclick = function () {
+      const url = ARTSTUDIO.exportPNG(ss, 1280, 720);
+      if (!url) { MG.toast('当前浏览器不支持导出。'); return; }
+      const a = document.createElement('a');
+      a.href = url; a.download = 'mq3-studio-' + ss.preset.id + '.png';
+      a.click();
+      MG.toast('已保存画作。');
+    };
+    if (!studioCtx) {
+      studioCtx = null;
+    }
+  }
+  function studioLoop() {
+    if (!studioState) return;
+    if (!studioCanvas) {
+      studioCanvas = document.getElementById('studioCanvas');
+      studioCtx = studioCanvas && studioCanvas.getContext ? studioCanvas.getContext('2d') : null;
+    }
+    if (studioCtx) ARTSTUDIO.frame(studioCtx, studioState, studioCanvas.width, studioCanvas.height, Date.now());
+    if (studioState.playing) {
+      const raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 16); };
+      studioRAF = raf(studioLoop);
+    }
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -4300,7 +4388,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.9 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.10 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -4387,7 +4475,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.9') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.10') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4418,7 +4506,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -4494,6 +4582,7 @@ const UI = (function () {
         else if (a === 'spot') openSpot();
         else if (a === 'jigsaw') openJigsaw();
         else if (a === 'story') openStory();
+        else if (a === 'studio') openStudio();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -4542,6 +4631,8 @@ const UI = (function () {
     if (jigsaw) jigsaw.onclick = function (e) { if (e.target === jigsaw) closeJigsaw(); };
     const story = document.getElementById('story');
     if (story) story.onclick = function (e) { if (e.target === story) closeStory(); };
+    const studio = document.getElementById('studio');
+    if (studio) studio.onclick = function (e) { if (e.target === studio) closeStudio(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -4610,6 +4701,8 @@ const UI = (function () {
     closeJigsaw: closeJigsaw,
     openStory: openStory,
     closeStory: closeStory,
+    openStudio: openStudio,
+    closeStudio: closeStudio,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,
