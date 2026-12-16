@@ -50,6 +50,8 @@
         <button class="chip" data-act="replay" title="回放剧场 (X)">回放</button>
         <button class="chip" data-act="mods" title="MOD SDK (N)">MOD</button>
         <button class="chip" data-act="challenge" title="挑战模式 (Q)">挑战</button>
+        <button class="chip" data-act="memory" title="证物记忆 (E)">记忆</button>
+        <button class="chip" data-act="spot" title="异常侦测 (F)">找茬</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="help" title="快捷键与无障碍 (?)">?</button>
@@ -136,6 +138,14 @@
   <div class="ch-panel paper" id="challengeBody"></div>
 </div>
 
+<div class="memory" id="memory" role="dialog" aria-modal="true" aria-label="证物记忆">
+  <div class="mem-panel paper" id="memBody"></div>
+</div>
+
+<div class="spot" id="spot" role="dialog" aria-modal="true" aria-label="异常侦测">
+  <div class="spot-panel paper" id="spotBody"></div>
+</div>
+
 <div class="show" id="show" role="dialog" aria-modal="true" aria-label="放映厅">
   <div class="show-stage" id="showStage"></div>
   <div class="show-ui" id="showUi"></div>
@@ -165,6 +175,7 @@
 <script src="assets/js/data/clue_art.js"></script>
 <script src="assets/js/data/chapters.js"></script>
 <script src="assets/js/data/chapter_art.js"></script>
+<script src="assets/js/data/spot_data.js"></script>
 <script src="assets/js/data/scenes.js"></script>
 <script src="assets/js/data/endings.js"></script>
 <script src="assets/js/data/dialogues.js"></script>
@@ -203,6 +214,8 @@
 <script src="assets/js/engine/replaystage.js"></script>
 <script src="assets/js/engine/modsdk.js"></script>
 <script src="assets/js/engine/challenge.js"></script>
+<script src="assets/js/engine/memory.js"></script>
+<script src="assets/js/engine/spot.js"></script>
 <script src="assets/js/engine/atelier.js"></script>
 <script src="assets/js/engine/slideshow.js"></script>
 <script src="assets/js/engine/liveart.js"></script>

@@ -1,6 +1,6 @@
 ﻿============================================================
   喜鹊谜案 · 七声秘密 —— 安装指导
-  完全版 4.6 · 视觉重制（绿色免安装）
+  完全版 4.7 · 视觉重制（绿色免安装）
 ============================================================
 
 一、这是什么"安装"
@@ -53,6 +53,7 @@
   assets/js/engine/challenge.js     挑战模式 / 计时 / 本地榜
   assets/js/data/chapter_art.js     41 章节画板映射
   assets/js/data/clue_art.js        94 线索卡映射
+  assets/js/data/spot_data.js       6 组找不同场景
   assets/js/data/town_art.js        街区照片 / 内景映射
   assets/js/data/en.js              英文标题 / 结局 / 章节摘要
   assets/js/data/replay.js          回放场景 / 镜头 / 字幕
@@ -60,6 +61,8 @@
   assets/js/engine/replaystage.js   回放 Canvas 舞台
   assets/js/engine/modsdk.js        MOD 包格式 / 校验 / 依赖 / 安装
   assets/js/data/mods.js            MOD 示例包
+  assets/js/engine/memory.js        证物记忆翻牌
+  assets/js/engine/spot.js          异常侦测 / 找不同
   assets/js/engine/challenge.js     挑战模式 / 计时 / 本地榜
   assets/js/data/director.js         导演旁白 / 删除场景
   assets/js/main.js        启动与键盘
@@ -74,7 +77,7 @@
   assets/js/data/relations.js   人物关系节点与边
   assets/js/data/interrogations.js 三场对质的数据
   assets/js/data/case_data.js   读书会案件素材（人物 / 房间 / 凶器 / 时间）
-  assets/img/             230 幅程序化图像（插画 / 章节画板 / 线索卡 / 街区 / 内景 / 背景）
+  assets/img/             236 幅程序化图像（插画 / 章节画板 / 线索卡 / 街区 / 内景 / 背景）
   docs/                    攻略、设定集、更新日志、项目说明
   tools/validate.js        数据校验（开发用，需 Node.js）
   tools/art/generate_art.py 油画生成器（开发用，需 Python + Pillow + numpy）

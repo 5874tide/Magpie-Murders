@@ -3229,7 +3229,7 @@ const UI = (function () {
       ['M', '地图'], ['C', '线索'], ['I', '证物'], ['D', '推演'], ['G', '画册'],
       ['T', '对话'], ['L', '回顾'], ['H', '夜巡'], ['Y', '全案红线'], ['K', '档案'],
       ['J', '对质'], ['B', '读书会'], ['V', '法证'], ['U', '混音'], ['P', '存档'],
-      ['O', '二周目'], ['W', '工坊'], ['S', '放映厅'], ['Esc', '关闭当前面板'], ['空格', '跳过打字']
+      ['O', '二周目'], ['W', '工坊'], ['S', '放映厅'], ['E', '证物记忆'], ['F', '异常侦测'], ['Esc', '关闭当前面板'], ['空格', '跳过打字']
     ];
     document.getElementById('helpBody').innerHTML =
       '<div class="help-head"><div><div class="cw-kicker">操 作 与 无 障 碍</div><h2>快 捷 键</h2>' +
@@ -3830,6 +3830,199 @@ const UI = (function () {
     MG.AUD.sfx('page');
   }
 
+  /* ---------------- 证物记忆 ---------------- */
+  let memRun = null, memTimer = 0, memElapsed = 0;
+
+  function openMemory(pairs) {
+    if (typeof MEMORY === 'undefined') { MG.toast('记忆模块未加载。'); return; }
+    startMemory(pairs || 6);
+    document.getElementById('memory').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+  function closeMemory() {
+    clearInterval(memTimer); memTimer = 0; memRun = null;
+    document.getElementById('memory').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function startMemory(pairs) {
+    clearInterval(memTimer);
+    memRun = MEMORY.create(pairs);
+    memElapsed = 0;
+    renderMemory();
+    memTimer = setInterval(function () {
+      if (!memRun || memRun.done) return;
+      memElapsed = Math.floor((Date.now() - memRun.startedAt) / 1000);
+      const el = document.getElementById('memTime');
+      if (el) el.textContent = memElapsed + 's';
+      const sc = document.getElementById('memScore');
+      if (sc) sc.textContent = MEMORY.score(memRun);
+    }, 1000);
+  }
+  function renderMemory() {
+    if (!memRun) return;
+    const r = memRun;
+    const cards = r.cards.map(function (c, i) {
+      const open = c.matched || c.flipped;
+      return '<button class="mem-card ' + (open ? 'open ' : '') + (c.matched ? 'matched' : '') + '" data-mem="' + i + '" aria-label="证物卡 ' + (i + 1) + '">' +
+        '<span class="mem-inner"><span class="mem-back"><i>七</i></span>' +
+        '<span class="mem-front"><img src="' + esc(c.img) + '" alt=""><em>' + esc(c.matched ? c.t : '') + '</em></span></span></button>';
+    }).join('');
+    document.getElementById('memBody').innerHTML =
+      '<div class="mem-head"><div><div class="cw-kicker">证 物 记 忆</div><h2>翻 出 成 对 的 证 物</h2>' +
+      '<p>把同一件证物的两张图配成一对。</p></div>' +
+      '<div class="mem-hud"><div><b id="memMoves">' + r.moves + '</b><span>步数</span></div>' +
+      '<div><b id="memTime">' + memElapsed + 's</b><span>用时</span></div>' +
+      '<div><b id="memScore">' + MEMORY.score(r) + '</b><span>得分</span></div>' +
+      '<button class="close-x" id="memClose">✕</button></div></div>' +
+      '<div class="mem-tools"><span>难度</span>' +
+      [6, 8, 10].map(function (n) {
+        return '<button class="mem-diff ' + (r.pairs === n ? 'on' : '') + '" data-memdiff="' + n + '">' + n + ' 对</button>';
+      }).join('') +
+      '<span class="mem-best">最佳 ' + MEMORY.best() + '</span></div>' +
+      '<div class="mem-grid mem-' + r.pairs + '">' + cards + '</div>' +
+      '<div class="mem-win" id="memWin"></div>';
+    document.getElementById('memClose').onclick = closeMemory;
+    MG.$$('[data-memdiff]').forEach(function (b) {
+      b.onclick = function () { startMemory(+b.dataset.memdiff); };
+    });
+    MG.$$('[data-mem]').forEach(function (b) {
+      b.onclick = function () { flipMemory(+b.dataset.mem); };
+    });
+  }
+  function flipMemory(i) {
+    if (!memRun || memRun.locked) return;
+    const r = MEMORY.flip(memRun, i);
+    if (!r.ok) return;
+    renderMemory();
+    if (r.kind === 'miss') {
+      setTimeout(function () {
+        if (!memRun) return;
+        MEMORY.resolve(memRun);
+        renderMemory();
+      }, 720);
+    } else if (r.kind === 'match') {
+      MG.AUD.sfx('ok');
+      if (r.done) {
+        setTimeout(finishMemory, 420);
+      }
+    } else {
+      MG.AUD.sfx('click');
+    }
+  }
+  function finishMemory() {
+    if (!memRun) return;
+    clearInterval(memTimer); memTimer = 0;
+    memRun.done = true;
+    const sc = MEMORY.score(memRun);
+    MEMORY.saveBest(sc);
+    MG.unlockAch('memory1');
+    const win = document.getElementById('memWin');
+    if (win) {
+      win.classList.add('on');
+      win.innerHTML = '<div class="mw-card"><div class="cw-kicker">完 成</div><h3>' + sc + ' 分</h3>' +
+        '<p>' + memRun.pairs + ' 对 · ' + memRun.moves + ' 步 · ' + memElapsed + ' 秒</p>' +
+        '<div class="actions"><button class="btn gold" id="memAgain">再 来 一 局</button>' +
+        '<button class="btn ghost" id="memClose2">关 闭</button></div></div>';
+      document.getElementById('memAgain').onclick = function () { startMemory(memRun.pairs); };
+      document.getElementById('memClose2').onclick = closeMemory;
+    }
+  }
+
+  /* ---------------- 异常侦测 ---------------- */
+  let spotRun = null, spotTimer = 0, spotElapsed = 0, spotHint = null;
+
+  function openSpot(index) {
+    if (typeof SPOT === 'undefined') { MG.toast('侦测模块未加载。'); return; }
+    startSpot(index || 0);
+    document.getElementById('spot').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+  function closeSpot() {
+    clearInterval(spotTimer); spotTimer = 0; spotRun = null; spotHint = null;
+    document.getElementById('spot').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function startSpot(index) {
+    clearInterval(spotTimer);
+    spotRun = SPOT.create(index || 0);
+    spotElapsed = 0; spotHint = null;
+    renderSpot();
+    document.getElementById('spot').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    spotTimer = setInterval(function () {
+      if (!spotRun || spotRun.done) return;
+      spotElapsed = Math.floor((Date.now() - spotRun.startedAt) / 1000);
+      const el = document.getElementById('spotTime');
+      if (el) el.textContent = spotElapsed + 's';
+      const sc = document.getElementById('spotScore');
+      if (sc) sc.textContent = SPOT.score(spotRun);
+    }, 1000);
+  }
+  function renderSpot() {
+    if (!spotRun) return;
+    const s = spotRun.scene;
+    function marks() {
+      return spotRun.found.map(function (i) {
+        const d = s.diffs[i];
+        return '<i class="spot-mark" style="left:' + ((d.x + d.w / 2) * 100) + '%;top:' + ((d.y + d.h / 2) * 100) + '%"></i>';
+      }).join('') +
+        (spotHint ? '<i class="spot-hint" style="left:' + (spotHint.x * 100) + '%;top:' + (spotHint.y * 100) + '%"></i>' : '');
+    }
+    document.getElementById('spotBody').innerHTML =
+      '<div class="spot-head"><div><div class="cw-kicker">异 常 侦 测</div><h2>' + esc(s.title) + '</h2>' +
+      '<p>左右两幅画，有三处不同。点中任意一边的异常位置。</p></div>' +
+      '<div class="spot-hud"><div><b id="spotFound">' + spotRun.found.length + '</b><span>/ 3 处</span></div>' +
+      '<div><b id="spotTime">' + spotElapsed + 's</b><span>用时</span></div>' +
+      '<div><b id="spotScore">' + SPOT.score(spotRun) + '</b><span>得分</span></div>' +
+      '<button class="close-x" id="spotClose">✕</button></div></div>' +
+      '<div class="spot-tools"><button class="btn tiny ghost" id="spotHint">提 示</button>' +
+      '<button class="btn tiny ghost" id="spotOther">换 一 张</button>' +
+      '<span>' + (spotRun.index + 1) + ' / ' + SPOT.scenes().length + '</span></div>' +
+      '<div class="spot-pair">' +
+      '<div class="spot-pane" data-pane="0"><img src="' + esc(s.src) + '" alt="原图"><div class="spot-overlay">' + marks() + '</div><b>原 图</b></div>' +
+      '<div class="spot-pane" data-pane="1"><img src="' + esc(s.mod) + '" alt="被改动的图"><div class="spot-overlay">' + marks() + '</div><b>异 常</b></div>' +
+      '</div>' +
+      (spotRun.done ? '<div class="spot-result"><b>三处都找到了</b><span>' + SPOT.score(spotRun) + ' 分</span>' +
+        '<div class="actions"><button class="btn gold" id="spotNext">下 一 张</button><button class="btn ghost" id="spotClose2">关 闭</button></div></div>' : '') +
+      '<div class="spot-msg" id="spotMsg"></div>';
+    document.getElementById('spotClose').onclick = closeSpot;
+    document.getElementById('spotHint').onclick = function () {
+      if (!spotRun || spotRun.done) return;
+      const h = SPOT.hint(spotRun);
+      if (!h) return;
+      spotHint = h; renderSpot();
+      setTimeout(function () { if (spotRun && !spotRun.done) { spotHint = null; renderSpot(); } }, 1000);
+    };
+    document.getElementById('spotOther').onclick = function () { startSpot(SPOT.next(spotRun)); };
+    const next = document.getElementById('spotNext');
+    if (next) next.onclick = function () { startSpot(SPOT.next(spotRun)); };
+    const c2 = document.getElementById('spotClose2');
+    if (c2) c2.onclick = closeSpot;
+    MG.$$('.spot-pane').forEach(function (pane) {
+      pane.onclick = function (e) {
+        if (!spotRun || spotRun.done) return;
+        const img = pane.querySelector('img');
+        const r = img.getBoundingClientRect();
+        if (!r.width || !r.height) return;
+        const x = (e.clientX - r.left) / r.width;
+        const y = (e.clientY - r.top) / r.height;
+        const res = SPOT.check(spotRun, x, y);
+        if (res.hit) {
+          MG.AUD.sfx('ok');
+          renderSpot();
+          if (res.done) { MG.unlockAch('spot1'); MG.AUD.sfx('ach'); }
+        } else {
+          spotRun.wrong++;
+          MG.AUD.sfx('bad');
+          const msg = document.getElementById('spotMsg');
+          if (msg) msg.textContent = '不是这里。';
+        }
+      };
+    });
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -3888,7 +4081,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.6 · 视觉重制 · 41 节 · 210 幅图 · 66 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.7 · 视觉重制 · 41 节 · 236 幅图 · 68 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -3975,7 +4168,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.6') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.7') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4006,7 +4199,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -4078,6 +4271,8 @@ const UI = (function () {
         else if (a === 'replay') openReplay();
         else if (a === 'mods') openMods();
         else if (a === 'challenge') openChallenge();
+        else if (a === 'memory') openMemory();
+        else if (a === 'spot') openSpot();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -4118,6 +4313,10 @@ const UI = (function () {
     if (mods) mods.onclick = function (e) { if (e.target === mods) closeMods(); };
     const challenge = document.getElementById('challenge');
     if (challenge) challenge.onclick = function (e) { if (e.target === challenge) closeChallenge(); };
+    const memory = document.getElementById('memory');
+    if (memory) memory.onclick = function (e) { if (e.target === memory) closeMemory(); };
+    const spot = document.getElementById('spot');
+    if (spot) spot.onclick = function (e) { if (e.target === spot) closeSpot(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -4178,6 +4377,10 @@ const UI = (function () {
     closeMods: closeMods,
     openChallenge: openChallenge,
     closeChallenge: closeChallenge,
+    openMemory: openMemory,
+    closeMemory: closeMemory,
+    openSpot: openSpot,
+    closeSpot: closeSpot,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,

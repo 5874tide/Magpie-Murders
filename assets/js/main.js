@@ -43,6 +43,8 @@
       const mods = document.getElementById('mods');
       const challenge = document.getElementById('challenge');
       const show = document.getElementById('show');
+      const memory = document.getElementById('memory');
+      const spot = document.getElementById('spot');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
@@ -61,8 +63,12 @@
       const modsOpen = mods && mods.classList.contains('open');
       const chOpen = challenge && challenge.classList.contains('open');
       const showOpen = show && show.classList.contains('open');
+      const memOpen = memory && memory.classList.contains('open');
+      const spotOpen = spot && spot.classList.contains('open');
       if (e.key === 'Escape') {
-        if (showOpen) { UI.closeShow(); }
+        if (spotOpen) { UI.closeSpot(); }
+        else if (memOpen) { UI.closeMemory(); }
+        else if (showOpen) { UI.closeShow(); }
         else if (chOpen) { UI.closeChallenge(); }
         else if (modsOpen) { UI.closeMods(); }
         else if (replayOpen) { UI.closeReplay(); }
@@ -109,6 +115,8 @@
       else if (k === 'n') { e.preventDefault(); modsOpen ? UI.closeMods() : UI.openMods(); }
       else if (k === 'q') { e.preventDefault(); chOpen ? UI.closeChallenge() : UI.openChallenge(); }
       else if (k === 's') { e.preventDefault(); showOpen ? UI.closeShow() : UI.openShow(); }
+      else if (k === 'e') { e.preventDefault(); memOpen ? UI.closeMemory() : UI.openMemory(); }
+      else if (k === 'f') { e.preventDefault(); spotOpen ? UI.closeSpot() : UI.openSpot(); }
       else if (k === ' ' && !isOpen) { UI.finishType(); }
     });
 
