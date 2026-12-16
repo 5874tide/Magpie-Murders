@@ -53,6 +53,7 @@
         <button class="chip" data-act="memory" title="证物记忆 (E)">记忆</button>
         <button class="chip" data-act="spot" title="异常侦测 (F)">找茬</button>
         <button class="chip" data-act="jigsaw" title="证物拼图 (Z)">拼图</button>
+        <button class="chip" data-act="story" title="分镜剧场 (A)">分镜</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="help" title="快捷键与无障碍 (?)">?</button>
@@ -151,6 +152,10 @@
   <div class="jig-panel paper" id="jigBody"></div>
 </div>
 
+<div class="story" id="story" role="dialog" aria-modal="true" aria-label="分镜剧场">
+  <div class="story-inner" id="storyBody"></div>
+</div>
+
 <div class="show" id="show" role="dialog" aria-modal="true" aria-label="放映厅">
   <div class="show-stage" id="showStage"></div>
   <div class="show-ui" id="showUi"></div>
@@ -222,6 +227,7 @@
 <script src="assets/js/engine/memory.js"></script>
 <script src="assets/js/engine/spot.js"></script>
 <script src="assets/js/engine/jigsaw.js"></script>
+<script src="assets/js/engine/story.js"></script>
 <script src="assets/js/engine/atelier.js"></script>
 <script src="assets/js/engine/slideshow.js"></script>
 <script src="assets/js/engine/liveart.js"></script>

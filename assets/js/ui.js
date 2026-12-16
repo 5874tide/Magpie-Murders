@@ -3287,7 +3287,7 @@ const UI = (function () {
       ['M', '地图'], ['C', '线索'], ['I', '证物'], ['D', '推演'], ['G', '画册'],
       ['T', '对话'], ['L', '回顾'], ['H', '夜巡'], ['Y', '全案红线'], ['K', '档案'],
       ['J', '对质'], ['B', '读书会'], ['V', '法证'], ['U', '混音'], ['P', '存档'],
-      ['O', '二周目'], ['W', '工坊'], ['S', '放映厅'], ['E', '证物记忆'], ['F', '异常侦测'], ['Z', '证物拼图'], ['Esc', '关闭当前面板'], ['空格', '跳过打字']
+      ['O', '二周目'], ['W', '工坊'], ['S', '放映厅'], ['E', '证物记忆'], ['F', '异常侦测'], ['Z', '证物拼图'], ['A', '分镜剧场'], ['Esc', '关闭当前面板'], ['空格', '跳过打字']
     ];
     document.getElementById('helpBody').innerHTML =
       '<div class="help-head"><div><div class="cw-kicker">操 作 与 无 障 碍</div><h2>快 捷 键</h2>' +
@@ -4167,6 +4167,81 @@ const UI = (function () {
     });
   }
 
+  /* ---------------- 分镜剧场 ---------------- */
+  let storyRun = null, storyTimer = 0;
+
+  function openStory(index) {
+    if (typeof STORY === 'undefined') { MG.toast('分镜模块未加载。'); return; }
+    storyRun = { chapter: index || 0, shot: 0, playing: true };
+    document.getElementById('story').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderStory();
+    storyTick();
+    MG.AUD.sfx('page');
+  }
+  function closeStory() {
+    clearTimeout(storyTimer); storyTimer = 0; storyRun = null;
+    document.getElementById('story').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function storyTick() {
+    clearTimeout(storyTimer);
+    if (!storyRun || !storyRun.playing) return;
+    storyTimer = setTimeout(function () {
+      if (!storyRun || !storyRun.playing) return;
+      storyRun.shot++;
+      if (storyRun.shot >= 3) {
+        storyRun.shot = 0;
+        storyRun.chapter = STORY.nextChapter(storyRun.chapter);
+      }
+      renderStory();
+      storyTick();
+    }, 4200);
+  }
+  function renderStory() {
+    if (!storyRun) return;
+    const sc = STORY.scene(storyRun.chapter);
+    const layers = sc.shots.map(function (s, i) {
+      return '<i class="story-layer ' + (i === storyRun.shot ? 'on' : '') + '" style="background-image:url(\'' + esc(sc.art) + '\');' +
+        'background-size:' + s.z + '%;background-position:' + s.x + '% ' + s.y + '%;animation-delay:' + (i * .1) + 's"></i>';
+    }).join('');
+    document.getElementById('storyBody').innerHTML =
+      '<div class="story-shell">' +
+      '<div class="story-frame" id="storyFrame">' + layers +
+      '<div class="story-vignette"></div>' +
+      '<div class="story-top"><span>分 镜 剧 场</span><b>' + esc(sc.sub) + '</b></div>' +
+      '<div class="story-cap"><span>第 ' + (sc.index + 1) + ' 节</span><b>' + esc(sc.title) + '</b>' +
+      '<em>' + (storyRun.shot + 1) + ' / 3 · ' + sc.shots[storyRun.shot].cap + '</em></div>' +
+      '<button class="close-x" id="storyClose">✕</button></div>' +
+      '<div class="story-bar"><button class="story-btn" id="storyPrev">◀ 上一镜</button>' +
+      '<button class="story-btn" id="storyNext">下一镜 ▶</button>' +
+      '<button class="story-btn' + (storyRun.playing ? ' on' : '') + '" id="storyPlay">' + (storyRun.playing ? '暂停' : '播放') + '</button>' +
+      '<span class="story-dots">' + sc.shots.map(function (s, i) { return '<i class="' + (i === storyRun.shot ? 'on' : '') + '"></i>'; }).join('') + '</span>' +
+      '<button class="story-btn" id="storyChPrev">◀ 上节</button>' +
+      '<button class="story-btn" id="storyChNext">下节 ▶</button>' +
+      '<span class="story-count">' + (sc.index + 1) + ' / ' + sc.total + '</span></div></div>';
+    document.getElementById('storyClose').onclick = closeStory;
+    document.getElementById('storyPrev').onclick = function () {
+      if (storyRun.shot > 0) storyRun.shot--;
+      else { storyRun.chapter = STORY.prevChapter(storyRun.chapter); storyRun.shot = 2; }
+      renderStory(); MG.AUD.sfx('click'); storyTick();
+    };
+    document.getElementById('storyNext').onclick = function () {
+      storyRun.shot = Math.min(2, storyRun.shot + 1); renderStory(); MG.AUD.sfx('click'); storyTick();
+    };
+    document.getElementById('storyPlay').onclick = function () {
+      storyRun.playing = !storyRun.playing;
+      renderStory();
+      if (storyRun.playing) storyTick(); else clearTimeout(storyTimer);
+    };
+    document.getElementById('storyChPrev').onclick = function () {
+      storyRun.chapter = STORY.prevChapter(storyRun.chapter); storyRun.shot = 0; renderStory(); storyTick();
+    };
+    document.getElementById('storyChNext').onclick = function () {
+      storyRun.chapter = STORY.nextChapter(storyRun.chapter); storyRun.shot = 0; renderStory(); storyTick();
+    };
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -4225,7 +4300,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.8 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.9 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -4312,7 +4387,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.8') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.9') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4343,7 +4418,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -4418,6 +4493,7 @@ const UI = (function () {
         else if (a === 'memory') openMemory();
         else if (a === 'spot') openSpot();
         else if (a === 'jigsaw') openJigsaw();
+        else if (a === 'story') openStory();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -4464,6 +4540,8 @@ const UI = (function () {
     if (spot) spot.onclick = function (e) { if (e.target === spot) closeSpot(); };
     const jigsaw = document.getElementById('jigsaw');
     if (jigsaw) jigsaw.onclick = function (e) { if (e.target === jigsaw) closeJigsaw(); };
+    const story = document.getElementById('story');
+    if (story) story.onclick = function (e) { if (e.target === story) closeStory(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -4530,6 +4608,8 @@ const UI = (function () {
     closeSpot: closeSpot,
     openJigsaw: openJigsaw,
     closeJigsaw: closeJigsaw,
+    openStory: openStory,
+    closeStory: closeStory,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,
