@@ -219,6 +219,8 @@ const UI = (function () {
 
   function renderTitle() {
     MG.setTheme('title');
+    const shell = document.querySelector('.shell');
+    if (shell) shell.classList.remove('wide-reader');
     const p = MG.progress();
     const hasSave = MG.hasAuto();
     document.getElementById('main').innerHTML =
@@ -365,7 +367,21 @@ const UI = (function () {
       '<div class="kicker">' + esc(ch.actTitle || '') + '</div>' +
       '<h2>' + esc(ch.title) + '</h2>' +
       (ch.sub ? '<div class="actline">' + esc(ch.sub) + '</div>' : '') +
-      '<div class="paras">' + paras(ch.paras) + '</div>' +
+      '<div class="reader-bar" id="readerBar">' +
+        '<span class="rb-label">阅读</span>' +
+        '<button class="rb-btn" id="rbFontDown" title="缩小字号">A−</button>' +
+        '<button class="rb-btn" id="rbFontUp" title="放大字号">A＋</button>' +
+        '<b class="rb-val" id="rbFontVal">' + (MG.settings.fontScale || 100) + '%</b>' +
+        '<i class="rb-sep"></i>' +
+        '<button class="rb-btn" id="rbLineDown" title="减小行距">行距−</button>' +
+        '<button class="rb-btn" id="rbLineUp" title="增大行距">行距＋</button>' +
+        '<b class="rb-val" id="rbLineVal">' + (MG.settings.readerLine || 2.02).toFixed(1) + '</b>' +
+        '<i class="rb-sep"></i>' +
+        '<button class="rb-btn ' + (MG.settings.readerWide ? 'on' : '') + '" id="rbWide">宽幅</button>' +
+        '<button class="rb-btn ' + (((MG.meta.bookmarks || []).indexOf(i) >= 0) ? 'on' : '') + '" id="rbMark">' +
+          (((MG.meta.bookmarks || []).indexOf(i) >= 0) ? '★ 已书签' : '☆ 书签') + '</button>' +
+      '</div>' +
+      '<div class="paras" id="chParas">' + paras(ch.paras) + '</div>' +
       (MG.settings.annotations && ch.annotation ? '<p class="annotation">' + esc(ch.annotation) + '</p>' : '') +
       (ch.puzzle && !solvedPz && !missing.length ? '<div id="puzzleBox"></div>' :
         (ch.puzzle && solvedPz ? '<div class="feedback ok" style="margin-top:20px">✓ 谜题已解开 · ' + esc(ch.puzzle.title.replace('谜题 · ', '')) + '</div>' : '')) +
@@ -379,11 +395,53 @@ const UI = (function () {
     });
 
     const paper = document.getElementById('chPaper');
+    if (paper && MG.settings.readerLine) paper.style.setProperty('--reader-line', String(MG.settings.readerLine));
+    if (paper) paper.style.setProperty('--reader-font', ((MG.settings.fontScale || 100) / 100 * 18).toFixed(1) + 'px');
     if (paper) paper.onclick = function (e) {
       if (e.target.closest('button, input, .puzzle, .opt, select, textarea')) return;
       finishType();
     };
     typewrite(paper);
+    const shell = document.querySelector('.shell');
+    if (shell) shell.classList.toggle('wide-reader', !!MG.settings.readerWide);
+    const rbFontDown = document.getElementById('rbFontDown');
+    if (rbFontDown) {
+      const applyFont = function (v) {
+        const n = Math.max(85, Math.min(135, v));
+        MG.setSetting('fontScale', n);
+        if (window.A11Y) A11Y.setFont(n);
+        paper.style.setProperty('--reader-font', (n / 100 * 18).toFixed(1) + 'px');
+        const el = document.getElementById('rbFontVal');
+        if (el) el.textContent = n + '%';
+      };
+      rbFontDown.onclick = function () { applyFont((MG.settings.fontScale || 100) - 5); };
+      document.getElementById('rbFontUp').onclick = function () { applyFont((MG.settings.fontScale || 100) + 5); };
+      const applyLine = function (v) {
+        const n = Math.max(1.7, Math.min(2.6, Math.round(v * 10) / 10));
+        MG.setSetting('readerLine', n);
+        paper.style.setProperty('--reader-line', String(n));
+        const el = document.getElementById('rbLineVal');
+        if (el) el.textContent = n.toFixed(1);
+      };
+      document.getElementById('rbLineDown').onclick = function () { applyLine((MG.settings.readerLine || 2.02) - .1); };
+      document.getElementById('rbLineUp').onclick = function () { applyLine((MG.settings.readerLine || 2.02) + .1); };
+      document.getElementById('rbWide').onclick = function () {
+        MG.setSetting('readerWide', !MG.settings.readerWide);
+        shell.classList.toggle('wide-reader', !!MG.settings.readerWide);
+        this.classList.toggle('on', !!MG.settings.readerWide);
+        MG.AUD.sfx('click');
+      };
+      document.getElementById('rbMark').onclick = function () {
+        if (!Array.isArray(MG.meta.bookmarks)) MG.meta.bookmarks = [];
+        const at = MG.meta.bookmarks.indexOf(i);
+        if (at >= 0) MG.meta.bookmarks.splice(at, 1); else MG.meta.bookmarks.push(i);
+        MG.saveMeta();
+        const on = MG.meta.bookmarks.indexOf(i) >= 0;
+        this.classList.toggle('on', on);
+        this.textContent = on ? '★ 已书签' : '☆ 书签';
+        MG.AUD.sfx(on ? 'ok' : 'click');
+      };
+    }
 
     const actions = document.getElementById('chActions');
     if (missing.length) {
@@ -1897,7 +1955,7 @@ const UI = (function () {
       const actHead = (c.act !== lastAct) ? (function () { lastAct = c.act; const a = ACTS[c.act]; return '<div class="group-title">' + esc(a.no + ' · ' + a.name) + '<span class="cnt">' + esc(a.sub) + '</span></div>'; })() : '';
       rows.push(actHead + '<button class="opt chap-row" data-i="' + i + '" ' + (locked ? 'disabled' : '') + ' style="width:100%;margin-bottom:7px;opacity:' + (locked ? '.42' : '1') + '">' +
         '<img class="chap-thumb" src="' + esc(c.art || 'assets/img/cover.jpg') + '" alt="">' +
-        '<span class="chap-text"><b>' + esc(c.n) + ' · ' + esc(c.title) + '</b>' +
+        '<span class="chap-text"><b>' + esc(c.n) + ' · ' + esc(c.title) + (((MG.meta.bookmarks || []).indexOf(i) >= 0) ? ' <em class="chap-bookmark">★ 书签</em>' : '') + '</b>' +
         (c.puzzle && MG.solved(c.puzzle.id) ? '<span class="sub">✓ 谜题已解</span>' : (locked ? '<span class="sub">未解锁</span>' : '<span class="sub">' + esc(c.sub || c.actTitle || '') + '</span>')) +
         '</span></button>');
     });
@@ -3229,7 +3287,7 @@ const UI = (function () {
       ['M', '地图'], ['C', '线索'], ['I', '证物'], ['D', '推演'], ['G', '画册'],
       ['T', '对话'], ['L', '回顾'], ['H', '夜巡'], ['Y', '全案红线'], ['K', '档案'],
       ['J', '对质'], ['B', '读书会'], ['V', '法证'], ['U', '混音'], ['P', '存档'],
-      ['O', '二周目'], ['W', '工坊'], ['S', '放映厅'], ['E', '证物记忆'], ['F', '异常侦测'], ['Esc', '关闭当前面板'], ['空格', '跳过打字']
+      ['O', '二周目'], ['W', '工坊'], ['S', '放映厅'], ['E', '证物记忆'], ['F', '异常侦测'], ['Z', '证物拼图'], ['Esc', '关闭当前面板'], ['空格', '跳过打字']
     ];
     document.getElementById('helpBody').innerHTML =
       '<div class="help-head"><div><div class="cw-kicker">操 作 与 无 障 碍</div><h2>快 捷 键</h2>' +
@@ -4023,6 +4081,92 @@ const UI = (function () {
     });
   }
 
+  /* ---------------- 证物拼图 ---------------- */
+  let jigRun = null, jigTimer = 0, jigElapsed = 0, jigPreview = false;
+
+  function openJigsaw(index, size) {
+    if (typeof JIGSAW === 'undefined') { MG.toast('拼图模块未加载。'); return; }
+    startJigsaw(index || 0, size || 3);
+    document.getElementById('jigsaw').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    MG.AUD.sfx('page');
+  }
+  function closeJigsaw() {
+    clearInterval(jigTimer); jigTimer = 0; jigRun = null; jigPreview = false;
+    document.getElementById('jigsaw').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function startJigsaw(index, size) {
+    clearInterval(jigTimer);
+    jigRun = JIGSAW.create(index || 0, size || 3);
+    jigElapsed = 0; jigPreview = false;
+    renderJigsaw();
+    document.getElementById('jigsaw').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    jigTimer = setInterval(function () {
+      if (!jigRun || jigRun.done) return;
+      jigElapsed = Math.floor((Date.now() - jigRun.startedAt) / 1000);
+      const el = document.getElementById('jigTime');
+      if (el) el.textContent = jigElapsed + 's';
+      const sc = document.getElementById('jigScore');
+      if (sc) sc.textContent = JIGSAW.score(jigRun);
+    }, 1000);
+  }
+  function renderJigsaw() {
+    if (!jigRun) return;
+    const r = jigRun, n = r.size;
+    const tiles = r.board.map(function (v, i) {
+      const row = Math.floor(v / n), col = v % n;
+      const px = n > 1 ? (col * 100 / (n - 1)) : 0;
+      const py = n > 1 ? (row * 100 / (n - 1)) : 0;
+      return '<button class="jig-tile ' + (r.selected === i ? 'sel ' : '') + (v === i ? 'right' : '') + '" data-jig="' + i + '" ' +
+        'style="background-image:url(\'' + esc(r.img.src) + '\');background-size:' + (n * 100) + '% ' + (n * 100) + '%;background-position:' + px + '% ' + py + '%"></button>';
+    }).join('');
+    document.getElementById('jigBody').innerHTML =
+      '<div class="jig-head"><div><div class="cw-kicker">证 物 拼 图</div><h2>' + esc(r.img.t) + '</h2>' +
+      '<p>点击两块交换位置；把整幅图拼回来。</p></div>' +
+      '<div class="jig-hud"><div><b id="jigMoves">' + r.moves + '</b><span>步数</span></div>' +
+      '<div><b id="jigTime">' + jigElapsed + 's</b><span>用时</span></div>' +
+      '<div><b id="jigScore">' + JIGSAW.score(r) + '</b><span>得分</span></div>' +
+      '<button class="close-x" id="jigClose">✕</button></div></div>' +
+      '<div class="jig-tools"><span>难度</span>' +
+      [3, 4, 5].map(function (k) {
+        return '<button class="mem-diff ' + (n === k ? 'on' : '') + '" data-jigsize="' + k + '">' + k + '×' + k + '</button>';
+      }).join('') +
+      '<button class="btn tiny ghost" id="jigPreview">' + (jigPreview ? '隐藏原图' : '看原图') + '</button>' +
+      '<button class="btn tiny ghost" id="jigOther">换 一 张</button>' +
+      '<span>' + (r.index + 1) + ' / ' + JIGSAW.images().length + '</span></div>' +
+      '<div class="jig-stage"><div class="jig-grid jig-' + n + '" style="grid-template-columns:repeat(' + n + ',1fr);aspect-ratio:3/2">' + tiles + '</div></div>' +
+      (jigPreview ? '<div class="jig-preview"><img src="' + esc(r.img.src) + '" alt=""></div>' : '') +
+      (r.done ? '<div class="jig-win"><div class="mw-card"><div class="cw-kicker">拼 回 原 位</div><h3>' + JIGSAW.score(r) + '</h3>' +
+        '<p>' + n + '×' + n + ' · ' + r.moves + ' 步 · ' + jigElapsed + ' 秒</p>' +
+        '<div class="actions"><button class="btn gold" id="jigNext">下 一 张</button><button class="btn ghost" id="jigClose2">关 闭</button></div></div></div>' : '');
+    document.getElementById('jigClose').onclick = closeJigsaw;
+    const c2 = document.getElementById('jigClose2');
+    if (c2) c2.onclick = closeJigsaw;
+    const nxt = document.getElementById('jigNext');
+    if (nxt) nxt.onclick = function () { startJigsaw(JIGSAW.next(jigRun), n); };
+    MG.$$('[data-jigsize]').forEach(function (b) {
+      b.onclick = function () { startJigsaw(jigRun.index, +b.dataset.jigsize); };
+    });
+    document.getElementById('jigPreview').onclick = function () { jigPreview = !jigPreview; renderJigsaw(); };
+    document.getElementById('jigOther').onclick = function () { startJigsaw(JIGSAW.next(jigRun), n); };
+    MG.$$('[data-jig]').forEach(function (b) {
+      b.onclick = function () {
+        const i = +b.dataset.jig;
+        if (jigRun.selected < 0) { jigRun.selected = i; MG.AUD.sfx('click'); renderJigsaw(); return; }
+        if (jigRun.selected === i) { jigRun.selected = -1; renderJigsaw(); return; }
+        const res = JIGSAW.swap(jigRun, jigRun.selected, i);
+        jigRun.selected = -1;
+        if (res.ok) {
+          MG.AUD.sfx(res.done ? 'ach' : 'ok');
+          renderJigsaw();
+          if (res.done) MG.unlockAch('jigsaw1');
+        }
+      };
+    });
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -4081,7 +4225,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.7 · 视觉重制 · 41 节 · 236 幅图 · 68 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.8 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -4168,7 +4312,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.7') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.8') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4199,7 +4343,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -4273,6 +4417,7 @@ const UI = (function () {
         else if (a === 'challenge') openChallenge();
         else if (a === 'memory') openMemory();
         else if (a === 'spot') openSpot();
+        else if (a === 'jigsaw') openJigsaw();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -4317,6 +4462,8 @@ const UI = (function () {
     if (memory) memory.onclick = function (e) { if (e.target === memory) closeMemory(); };
     const spot = document.getElementById('spot');
     if (spot) spot.onclick = function (e) { if (e.target === spot) closeSpot(); };
+    const jigsaw = document.getElementById('jigsaw');
+    if (jigsaw) jigsaw.onclick = function (e) { if (e.target === jigsaw) closeJigsaw(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -4381,6 +4528,8 @@ const UI = (function () {
     closeMemory: closeMemory,
     openSpot: openSpot,
     closeSpot: closeSpot,
+    openJigsaw: openJigsaw,
+    closeJigsaw: closeJigsaw,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,

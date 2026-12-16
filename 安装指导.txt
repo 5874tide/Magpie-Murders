@@ -1,6 +1,6 @@
 ﻿============================================================
   喜鹊谜案 · 七声秘密 —— 安装指导
-  完全版 4.7 · 视觉重制（绿色免安装）
+  完全版 4.8 · 视觉重制（绿色免安装）
 ============================================================
 
 一、这是什么"安装"
@@ -63,6 +63,7 @@
   assets/js/data/mods.js            MOD 示例包
   assets/js/engine/memory.js        证物记忆翻牌
   assets/js/engine/spot.js          异常侦测 / 找不同
+  assets/js/engine/jigsaw.js        证物拼图 / 3x3–5x5
   assets/js/engine/challenge.js     挑战模式 / 计时 / 本地榜
   assets/js/data/director.js         导演旁白 / 删除场景
   assets/js/main.js        启动与键盘
