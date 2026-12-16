@@ -4679,6 +4679,88 @@ const UI = (function () {
     });
   }
 
+  /* ---------------- 海报工坊 ---------------- */
+  let posterState = null;
+
+  function openPoster(index) {
+    if (typeof POSTER === 'undefined') { MG.toast('海报模块未加载。'); return; }
+    posterState = POSTER.create(index || 0);
+    document.getElementById('poster').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderPoster();
+    loadPosterImage();
+    MG.AUD.sfx('page');
+  }
+  function closePoster() {
+    posterState = null;
+    document.getElementById('poster').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function loadPosterImage() {
+    if (!posterState) return;
+    const it = posterState.item;
+    if (!it) return;
+    if (it._img) { posterState.img = it._img; drawPoster(); return; }
+    const im = new Image();
+    im.onload = function () { it._img = im; posterState.img = im; drawPoster(); };
+    im.onerror = function () { MG.toast('这张图无法载入。'); };
+    im.src = it.src;
+  }
+  function drawPoster() {
+    if (!posterState) return;
+    const c = document.getElementById('posterCanvas');
+    if (!c) return;
+    const ctx = c.getContext ? c.getContext('2d') : null;
+    if (ctx) POSTER.draw(ctx, posterState, c.width, c.height);
+  }
+  function renderPoster() {
+    if (!posterState) return;
+    const s = posterState;
+    const layouts = POSTER.LAYOUTS.map(function (l) {
+      return '<button class="poster-layout ' + (s.layout === l.id ? 'on' : '') + '" data-poster-layout="' + l.id + '">' + l.name + '</button>';
+    }).join('');
+    const accents = POSTER.ACCENTS.map(function (c) {
+      return '<button class="poster-accent ' + (s.accent === c ? 'on' : '') + '" style="background:' + c + '" data-poster-accent="' + c + '" aria-label="acc"></button>';
+    }).join('');
+    document.getElementById('posterBody').innerHTML =
+      '<div class="poster-head"><div><div class="cw-kicker">海 报 工 坊</div><h2>' + esc(s.title) + '</h2>' +
+      '<p>' + esc(s.item.t || '') + ' · ' + (s.index + 1) + ' / ' + POSTER.list().length + '</p></div>' +
+      '<div class="poster-head-tools"><button class="btn tiny ghost" id="posterPrev">◀</button>' +
+      '<button class="btn tiny ghost" id="posterNext">▶</button><button class="btn tiny gold" id="posterSave">保存 PNG</button>' +
+      '<button class="close-x" id="posterClose">✕</button></div></div>' +
+      '<div class="poster-main"><canvas id="posterCanvas" width="1080" height="1440" aria-label="海报"></canvas></div>' +
+      '<div class="poster-tools"><div class="poster-row"><span>版式</span>' + layouts + '</div>' +
+      '<div class="poster-row"><span>主色</span>' + accents + '</div>' +
+      '<div class="poster-row"><label>标题 <input id="posterTitle" value="' + esc(s.title) + '" maxlength="18"></label>' +
+      '<label>副题 <input id="posterSub" value="' + esc(s.sub) + '" maxlength="30"></label>' +
+      '<label>颗粒 <input type="range" id="posterGrain" min="0" max="40" value="' + s.grain + '"></label></div></div>';
+    drawPoster();
+    document.getElementById('posterClose').onclick = closePoster;
+    document.getElementById('posterPrev').onclick = function () { POSTER.set(posterState, 'index', posterState.index - 1); renderPoster(); loadPosterImage(); };
+    document.getElementById('posterNext').onclick = function () { POSTER.set(posterState, 'index', posterState.index + 1); renderPoster(); loadPosterImage(); };
+    document.getElementById('posterSave').onclick = function () {
+      const url = POSTER.exportPNG(posterState, 1080, 1440);
+      if (!url) { MG.toast('当前浏览器不支持导出。'); return; }
+      const a = document.createElement('a');
+      a.href = url; a.download = 'mq3-poster-' + (posterState.item.id || 'art') + '.png';
+      a.click();
+      MG.unlockAch('poster1');
+      MG.toast('海报已保存。');
+    };
+    MG.$$('[data-poster-layout]').forEach(function (b) {
+      b.onclick = function () { posterState.layout = b.dataset.posterLayout; renderPoster(); };
+    });
+    MG.$$('[data-poster-accent]').forEach(function (b) {
+      b.onclick = function () { posterState.accent = b.dataset.posterAccent; renderPoster(); };
+    });
+    const ti = document.getElementById('posterTitle');
+    const su = document.getElementById('posterSub');
+    const gr = document.getElementById('posterGrain');
+    if (ti) ti.oninput = function () { posterState.title = ti.value; const h = document.querySelector('#posterBody h2'); if (h) h.textContent = ti.value; drawPoster(); };
+    if (su) su.oninput = function () { posterState.sub = su.value; drawPoster(); };
+    if (gr) gr.oninput = function () { posterState.grain = +gr.value; drawPoster(); };
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -4737,7 +4819,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.14 · 视觉重制 · 41 节 · 236 幅图 · 71 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.15 · 视觉重制 · 41 节 · 236 幅图 · 72 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -4824,7 +4906,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.14') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.15') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4855,7 +4937,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom', 'gallery3d', 'forge', 'board'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom', 'gallery3d', 'forge', 'board', 'poster'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -4936,6 +5018,7 @@ const UI = (function () {
         else if (a === 'gallery3d') openRing();
         else if (a === 'forge') openForge();
         else if (a === 'board') openBoard();
+        else if (a === 'poster') openPoster();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -4994,6 +5077,8 @@ const UI = (function () {
     if (forge) forge.onclick = function (e) { if (e.target === forge) closeForge(); };
     const board = document.getElementById('board');
     if (board) board.onclick = function (e) { if (e.target === board) closeBoard(); };
+    const poster = document.getElementById('poster');
+    if (poster) poster.onclick = function (e) { if (e.target === poster) closePoster(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -5072,6 +5157,8 @@ const UI = (function () {
     closeForge: closeForge,
     openBoard: openBoard,
     closeBoard: closeBoard,
+    openPoster: openPoster,
+    closePoster: closePoster,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,

@@ -1,6 +1,6 @@
 ﻿============================================================
   喜鹊谜案 · 七声秘密 —— 安装指导
-  完全版 4.14 · 视觉重制（绿色免安装）
+  完全版 4.15 · 视觉重制（绿色免安装）
 ============================================================
 
 一、这是什么"安装"
@@ -70,6 +70,7 @@
   assets/js/engine/gallery3d.js     影像长廊 / 3D 分组
   assets/js/engine/artforge.js      画坊 / 章节画板与线索卡重绘
   assets/js/engine/board.js         夜巡棋 / 棋盘与七声
+  assets/js/engine/poster.js        海报工坊 / 竖版排版
   assets/js/engine/challenge.js     挑战模式 / 计时 / 本地榜
   assets/js/data/director.js         导演旁白 / 删除场景
   assets/js/main.js        启动与键盘

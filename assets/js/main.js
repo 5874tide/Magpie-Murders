@@ -52,6 +52,7 @@
       const ring = document.getElementById('ring');
       const forge = document.getElementById('forge');
       const board = document.getElementById('board');
+      const poster = document.getElementById('poster');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
@@ -79,8 +80,10 @@
       const ringOpen = ring && ring.classList.contains('open');
       const forgeOpen = forge && forge.classList.contains('open');
       const boardOpen = board && board.classList.contains('open');
+      const posterOpen = poster && poster.classList.contains('open');
       if (e.key === 'Escape') {
-        if (boardOpen) { UI.closeBoard(); }
+        if (posterOpen) { UI.closePoster(); }
+        else if (boardOpen) { UI.closeBoard(); }
         else if (forgeOpen) { UI.closeForge(); }
         else if (ringOpen) { UI.closeRing(); }
         else if (darkOpen) { UI.closeDarkroom(); }
