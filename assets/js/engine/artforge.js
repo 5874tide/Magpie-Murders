@@ -276,6 +276,100 @@
     ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(0, H - 2, W, 2);
     return c;
   }
+  function town(index, seed) {
+    const list = (typeof TOWN_LOCATIONS !== 'undefined') ? TOWN_LOCATIONS : [];
+    const loc = list[index] || { id: 'town', n: '青梧镇' };
+    const w = 800, h = 440;
+    const c = canvas(w, h), ctx = c.getContext && c.getContext('2d');
+    if (!ctx) return c;
+    let hs = 0; for (let k = 0; k < loc.id.length; k++) hs = (hs * 31 + loc.id.charCodeAt(k)) % 99991;
+    const r = rng((seed || 1) * 11 + hs);
+    const base = [22 + hs % 20, 18 + (hs >> 3) % 16, 14 + (hs >> 6) % 12];
+    const glow = [190 + hs % 30, 130 + (hs >> 4) % 30, 65 + (hs >> 8) % 20];
+    gradient(ctx, w, h, [7, 8, 9], base, [6, 7, 8]);
+    radial(ctx, w * .65, h * .25, w * .4, glow, .25);
+    // ground
+    ctx.fillStyle = 'rgba(7,7,8,.9)'; ctx.fillRect(0, h * .72, w, h * .28);
+    // building block
+    ctx.fillStyle = 'rgb(9,8,8)';
+    ctx.fillRect(w * .26, h * .22, w * .44, h * .52);
+    ctx.beginPath(); ctx.moveTo(w * .23, h * .22); ctx.lineTo(w * .48, h * .1); ctx.lineTo(w * .73, h * .22); ctx.closePath(); ctx.fill();
+    for (let i = 0; i < 3; i++) for (let j = 0; j < 2; j++) {
+      ctx.fillStyle = r() < .55 ? 'rgba(190,140,70,.75)' : 'rgba(24,20,16,.8)';
+      ctx.fillRect(w * (.33 + i * .1), h * (.32 + j * .17), 20, 28);
+    }
+    ctx.fillStyle = 'rgb(20,15,11)'; ctx.fillRect(w * .45, h * .56, w * .05, h * .14);
+    // tree
+    ctx.strokeStyle = 'rgb(7,6,5)'; ctx.fillStyle = 'rgb(7,6,5)'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(w * .1, h * .82); ctx.lineTo(w * .11, h * .55); ctx.stroke();
+    for (let k = 0; k < 7; k++) {
+      const a = k * .9, bx = w * .11 + Math.cos(a) * 55, by = h * .53 + Math.sin(a) * 36;
+      ctx.beginPath(); ctx.ellipse(bx, by, 38, 26, 0, 0, Math.PI * 2); ctx.fill();
+    }
+    // rain
+    ctx.strokeStyle = 'rgba(150,180,190,.16)'; ctx.lineWidth = 1;
+    for (let k = 0; k < 60; k++) {
+      const x = r() * w, y = r() * h;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 5, y + 18); ctx.stroke();
+    }
+    vignette(ctx, w, h);
+    return c;
+  }
+  function interior(index, seed) {
+    const list = (typeof TOWN_LOCATIONS !== 'undefined') ? TOWN_LOCATIONS : [];
+    const loc = list[index] || { id: 'room', n: '房间' };
+    const w = 800, h = 440;
+    const c = canvas(w, h), ctx = c.getContext && c.getContext('2d');
+    if (!ctx) return c;
+    let hs = 0; for (let k = 0; k < loc.id.length; k++) hs = (hs * 31 + loc.id.charCodeAt(k)) % 99991;
+    const r = rng((seed || 1) * 17 + hs);
+    const base = [20 + hs % 16, 15 + (hs >> 3) % 12, 11 + (hs >> 6) % 10];
+    const glow = [200 + hs % 30, 140 + (hs >> 4) % 24, 70 + (hs >> 8) % 18];
+    gradient(ctx, w, h, [12, 10, 8], base, [8, 7, 6]);
+    radial(ctx, w * .20, h * .30, w * .3, glow, .35);
+    ctx.fillStyle = 'rgba(10,8,7,.92)'; ctx.fillRect(0, h * .72, w, h * .28);
+    // window
+    ctx.fillStyle = 'rgba(16,22,24,.85)'; ctx.fillRect(w * .64, h * .18, 160, 140);
+    ctx.strokeStyle = 'rgba(170,130,80,.55)'; ctx.lineWidth = 6; ctx.strokeRect(w * .64, h * .18, 160, 140);
+    ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(w * .74, h * .18); ctx.lineTo(w * .74, h * .50); ctx.moveTo(w * .64, h * .35); ctx.lineTo(w * .84, h * .35); ctx.stroke();
+    for (let k = 0; k < 18; k++) {
+      const rx = w * .65 + r() * 140, ry = h * .19 + r() * 120;
+      ctx.strokeStyle = 'rgba(150,180,190,.18)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 4, ry + 12); ctx.stroke();
+    }
+    // lamp
+    ctx.fillStyle = 'rgba(230,180,100,.16)';
+    ctx.beginPath(); ctx.arc(w * .22, h * .32, 100, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(240,190,110,.75)'; ctx.beginPath(); ctx.arc(w * .22, h * .27, 30, 0, Math.PI * 2); ctx.fill();
+    // table
+    ctx.fillStyle = 'rgb(34,25,16)'; ctx.fillRect(w * .18, h * .55, w * .4, h * .08);
+    ctx.fillRect(w * .2, h * .63, w * .04, h * .24); ctx.fillRect(w * .52, h * .63, w * .04, h * .24);
+    // shelves / bed / chairs
+    if (index % 3 === 0) {
+      ctx.fillStyle = 'rgb(46,32,18)';
+      for (let k = 0; k < 3; k++) ctx.fillRect(20, h * (.16 + k * .13), w * .38, 10);
+      for (let k = 0; k < 3; k++) for (let j = 0; j < 9; j++) {
+        ctx.fillStyle = 'rgb(' + (50 + j * 5) + ',' + (34 + j * 3) + ',22)';
+        ctx.fillRect(w * (.03 + j * .04), h * (.16 + k * .13) - 30, w * .022, 30);
+      }
+    } else if (index % 3 === 1) {
+      ctx.fillStyle = 'rgb(44,32,20)'; ctx.fillRect(w * .06, h * .62, w * .12, h * .2);
+      ctx.fillStyle = 'rgba(190,170,140,.4)'; ctx.fillRect(w * .07, h * .58, w * .1, h * .06);
+    } else {
+      for (let k = 0; k < 2; k++) {
+        const cx = w * (.66 + k * .13);
+        ctx.fillStyle = 'rgb(44,30,18)'; ctx.fillRect(cx, h * .6, 44, h * .04);
+        ctx.fillRect(cx, h * .64, 6, h * .18); ctx.fillRect(cx + 38, h * .64, 6, h * .18);
+      }
+    }
+    // dust
+    for (let k = 0; k < 24; k++) {
+      ctx.fillStyle = 'rgba(240,220,170,.14)';
+      ctx.beginPath(); ctx.arc(r() * w, r() * h, 1 + r() * 2, 0, Math.PI * 2); ctx.fill();
+    }
+    vignette(ctx, w, h);
+    return c;
+  }
   function clue(index, seed) {
     const list = (typeof CLUES !== 'undefined') ? Object.keys(CLUES) : [];
     const id = list[index] || 'clue';
@@ -323,8 +417,9 @@
     return c;
   }
   window.ARTFORGE = {
-    plate: plate, clue: clue, canvas: canvas,
+    plate: plate, clue: clue, town: town, interior: interior, canvas: canvas,
     chapters: function () { return (typeof CHAPTERS !== 'undefined') ? CHAPTERS : []; },
-    clues: function () { return (typeof CLUES !== 'undefined') ? Object.keys(CLUES) : []; }
+    clues: function () { return (typeof CLUES !== 'undefined') ? Object.keys(CLUES) : []; },
+    towns: function () { return (typeof TOWN_LOCATIONS !== 'undefined') ? TOWN_LOCATIONS : []; }
   };
 })();

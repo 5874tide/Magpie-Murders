@@ -708,6 +708,47 @@ body .paper.chapter > .paras > p:first-of-type::first-letter{
   .forge-tools{padding:4px 8px 10px;}
 }
 
+/* 夜巡棋 */
+.boardview{position:fixed;inset:0;z-index:100;display:none;align-items:center;justify-content:center;background:rgba(3,3,4,.96);backdrop-filter:blur(12px);padding:14px;}
+.boardview.open{display:flex;animation:fadeIn .2s both;}
+.board-panel{width:min(1120px,96vw);max-height:95vh;padding:0;overflow:auto;position:relative;border:1px solid rgba(200,170,110,.3);border-radius:5px;background:linear-gradient(180deg,rgba(13,13,16,.97),rgba(6,6,8,.99)),url('../img/bg/town.jpg') center/cover;box-shadow:0 40px 120px #000;}
+.board-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:14px 18px 10px;border-bottom:1px solid rgba(200,170,110,.15);}
+.board-head h2{margin:2px 0 3px;font-size:21px;letter-spacing:2px;color:#f1e2c8;}
+.board-head p{margin:0;font-size:10px;color:#b7a58b;}
+.board-hud{display:flex;align-items:center;gap:14px;}
+.board-hud div{text-align:center;}
+.board-hud b{display:block;font-family:var(--latin);font-size:19px;color:#e0ba72;line-height:1;}
+.board-hud span{font-size:8px;color:#b7a58b;}
+.board-progress{display:flex;gap:6px;justify-content:center;padding:8px 0 2px;border-bottom:1px solid rgba(200,170,110,.08);}
+.board-progress i{width:22px;height:22px;display:grid;place-items:center;border-radius:50%;border:1px solid rgba(200,170,110,.18);color:#6d5c45;font-style:normal;font-size:10px;}
+.board-progress i.on{border-color:#d8ae64;color:#f4e0b8;background:rgba(160,120,50,.14);box-shadow:0 0 12px rgba(200,160,80,.25);}
+.board-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;padding:12px 18px;}
+.board-tile{position:relative;aspect-ratio:2/1;border:1px solid rgba(200,170,110,.18);overflow:hidden;background:#090807;cursor:default;}
+.board-tile img{width:100%;height:100%;object-fit:cover;filter:saturate(.8) brightness(.7);display:block;}
+.board-tile.clue{border-color:rgba(90,150,170,.45);}
+.board-tile.sound{border-color:rgba(220,170,80,.45);}
+.board-tile.omen{border-color:rgba(170,70,55,.5);}
+.board-name{position:absolute;left:0;right:0;bottom:0;padding:18px 5px 4px;font-size:8px;text-align:center;color:#e8d7bd;background:linear-gradient(180deg,transparent,rgba(0,0,0,.9));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.board-tile.here{outline:2px solid #e0ba72;outline-offset:-2px;box-shadow:0 0 18px rgba(220,180,100,.35);}
+.board-tile.here img{filter:saturate(1) brightness(.95);}
+.board-token{position:absolute;left:50%;top:45%;transform:translate(-50%,-50%);width:27px;height:27px;border-radius:50%;display:grid;place-items:center;background:#a63128;color:#fff0d7;font-family:var(--serif);font-size:13px;box-shadow:0 3px 12px rgba(0,0,0,.6);border:1px solid #e0ba72;}
+.board-sound{position:absolute;right:5px;top:5px;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:rgba(20,16,10,.85);color:#e0ba72;font-style:normal;font-size:10px;}
+.board-foot{display:flex;align-items:center;gap:10px;padding:6px 18px 14px;border-top:1px solid rgba(200,170,110,.1);}
+.board-dice{width:44px;height:44px;display:grid;place-items:center;border:1px solid rgba(220,180,110,.45);border-radius:8px;background:linear-gradient(145deg,#2c2018,#100c0a);color:#efce8f;font-family:var(--latin);font-size:24px;box-shadow:inset 0 0 20px rgba(0,0,0,.45);}
+.board-msg{flex:1;font-size:10px;color:#d8c5a8;line-height:1.6;}
+.board-win{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:rgba(4,4,5,.86);backdrop-filter:blur(6px);}
+@media (max-width:700px){
+  .boardview{padding:0;}
+  .board-panel{width:100%;max-height:96vh;border-radius:10px 10px 0 0;}
+  .board-grid{grid-template-columns:repeat(4,1fr);gap:5px;padding:8px;}
+  .board-head{padding:9px 12px 7px;}
+  .board-head h2{font-size:16px;}
+  .board-head p{display:none;}
+  .board-foot{padding:5px 8px 10px;gap:6px;}
+  .board-msg{font-size:8px;}
+  .board-dice{width:36px;height:36px;font-size:19px;}
+}
+
 @media (prefers-reduced-motion:reduce){
   body[data-theme="title"] .title-art svg,body[data-theme="title"] .menu-btn,#main > *{animation:none!important;}
 }

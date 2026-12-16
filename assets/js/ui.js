@@ -4547,15 +4547,24 @@ const UI = (function () {
   function renderForge() {
     if (!forgeState) return;
     const s = forgeState;
-    const n = s.kind === 'clue' ? ARTFORGE.clues().length : ARTFORGE.chapters().length;
+    const pools = {
+      plate: ARTFORGE.chapters(), clue: ARTFORGE.clues(),
+      town: ARTFORGE.towns(), interior: ARTFORGE.towns()
+    };
+    const n = (pools[s.kind] || pools.plate).length;
     const title = s.kind === 'clue'
       ? (ARTFORGE.clues()[s.index] || '')
-      : ((ARTFORGE.chapters()[s.index] || {}).title || '');
+      : s.kind === 'plate'
+        ? ((ARTFORGE.chapters()[s.index] || {}).title || '')
+        : ((ARTFORGE.towns()[s.index] || {}).n || '');
     document.getElementById('forgeBody').innerHTML =
       '<div class="forge-head"><div><div class="cw-kicker">画 坊</div><h2>' + esc(title || '重画') + '</h2>' +
       '<p>用浏览器重新画一张画板；可换标题、换种子、保存 PNG。</p></div>' +
-      '<div class="forge-tabs"><button class="forge-tab ' + (s.kind === 'plate' ? 'on' : '') + '" data-forgekind="plate">章节画板</button>' +
+      '<div class="forge-tabs">' +
+      '<button class="forge-tab ' + (s.kind === 'plate' ? 'on' : '') + '" data-forgekind="plate">章节画板</button>' +
       '<button class="forge-tab ' + (s.kind === 'clue' ? 'on' : '') + '" data-forgekind="clue">线索卡</button>' +
+      '<button class="forge-tab ' + (s.kind === 'town' ? 'on' : '') + '" data-forgekind="town">街区外观</button>' +
+      '<button class="forge-tab ' + (s.kind === 'interior' ? 'on' : '') + '" data-forgekind="interior">街区内景</button>' +
       '<button class="close-x" id="forgeClose">✕</button></div></div>' +
       '<div class="forge-main"><div class="forge-canvas" id="forgeCanvas"></div></div>' +
       '<div class="forge-tools"><button class="btn tiny ghost" id="forgePrev">◀ 上一张</button>' +
@@ -4588,7 +4597,11 @@ const UI = (function () {
   function drawForge() {
     if (!forgeState) return;
     const s = forgeState;
-    const c = s.kind === 'clue' ? ARTFORGE.clue(s.index, s.seed) : ARTFORGE.plate(s.index, s.seed);
+    let c;
+    if (s.kind === 'clue') c = ARTFORGE.clue(s.index, s.seed);
+    else if (s.kind === 'town') c = ARTFORGE.town(s.index, s.seed);
+    else if (s.kind === 'interior') c = ARTFORGE.interior(s.index, s.seed);
+    else c = ARTFORGE.plate(s.index, s.seed);
     s.canvas = c;
     const wrap = document.getElementById('forgeCanvas');
     if (wrap) {
@@ -4598,6 +4611,72 @@ const UI = (function () {
       c.style.display = 'block';
       wrap.appendChild(c);
     }
+  }
+
+  /* ---------------- 夜巡棋 ---------------- */
+  let boardState = null;
+
+  function openBoard() {
+    if (typeof BOARD === 'undefined') { MG.toast('棋盘模块未加载。'); return; }
+    boardState = BOARD.create(Date.now() & 0xffff);
+    document.getElementById('board').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderBoard();
+    MG.AUD.sfx('page');
+  }
+  function closeBoard() {
+    boardState = null;
+    document.getElementById('board').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function renderBoard() {
+    if (!boardState) return;
+    const s = boardState;
+    const tiles = BOARD.locations().map(function (loc, i) {
+      const t = BOARD.tile(i);
+      const found = s.sounds.indexOf(i) >= 0;
+      return '<div class="board-tile ' + t.kind + ' ' + (i === s.pos ? 'here' : '') + '" data-tile="' + i + '">' +
+        '<img src="' + esc(loc.img || 'assets/img/town/town.jpg') + '" alt="">' +
+        '<span class="board-name">' + esc(loc.n) + '</span>' +
+        (i === s.pos ? '<b class="board-token">沈</b>' : '') +
+        (found ? '<i class="board-sound">♪</i>' : '') +
+        '</div>';
+    }).join('');
+    document.getElementById('boardBody').innerHTML =
+      '<div class="board-head"><div><div class="cw-kicker">夜 巡 棋</div><h2>青梧镇 · 七声</h2>' +
+      '<p>掷骰前进，集齐七声；见到征兆会前进或后退。</p></div>' +
+      '<div class="board-hud"><div><b>' + s.sounds.length + '</b><span>/ 7 声</span></div>' +
+      '<div><b>' + s.steps + '</b><span>步数</span></div>' +
+      '<button class="close-x" id="boardClose">✕</button></div></div>' +
+      '<div class="board-progress">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) {
+        return '<i class="' + (i < s.sounds.length ? 'on' : '') + '">' + (i < s.sounds.length ? '♪' : '·') + '</i>';
+      }).join('') + '</div>' +
+      '<div class="board-grid">' + tiles + '</div>' +
+      '<div class="board-foot"><div class="board-dice" id="boardDice">' + (s.dice || '?') + '</div>' +
+      '<div class="board-msg">' + esc(s.last) + '</div>' +
+      '<button class="btn tiny ghost" id="boardReset">重 开</button>' +
+      '<button class="btn tiny gold" id="boardRoll">掷 骰</button></div>' +
+      (s.done ? '<div class="board-win"><div class="mw-card"><div class="cw-kicker">七 声 归 位</div><h3>' + BOARD.score(s) + '</h3>' +
+        '<p>' + s.steps + ' 步 · ' + s.sounds.length + ' 声</p><div class="actions"><button class="btn gold" id="boardAgain">再走一圈</button>' +
+        '<button class="btn ghost" id="boardClose2">关 闭</button></div></div></div>' : '');
+    document.getElementById('boardClose').onclick = closeBoard;
+    const c2 = document.getElementById('boardClose2');
+    if (c2) c2.onclick = closeBoard;
+    const again = document.getElementById('boardAgain');
+    if (again) again.onclick = function () { boardState = BOARD.reset(boardState); renderBoard(); };
+    document.getElementById('boardReset').onclick = function () { boardState = BOARD.reset(boardState); renderBoard(); };
+    document.getElementById('boardRoll').onclick = function () {
+      if (!boardState || boardState.done) return;
+      const ev = BOARD.roll(boardState);
+      if (!ev) return;
+      if (ev.clue && MG.addClue) MG.addClue(ev.clue);
+      MG.AUD.sfx(ev.kind === 'sound' ? 'ok' : ev.kind === 'omen' ? 'bad' : 'click');
+      renderBoard();
+      if (boardState.done) MG.unlockAch('board1');
+    };
+    MG.$$('.board-tile').forEach(function (b) {
+      b.onclick = function () { MG.AUD.sfx('click'); };
+    });
   }
 
   /* ---------------- 成就 ---------------- */
@@ -4658,7 +4737,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.13 · 视觉重制 · 41 节 · 236 幅图 · 70 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.14 · 视觉重制 · 41 节 · 236 幅图 · 71 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -4745,7 +4824,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.13') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.14') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4776,7 +4855,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom', 'gallery3d', 'forge'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom', 'gallery3d', 'forge', 'board'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -4856,6 +4935,7 @@ const UI = (function () {
         else if (a === 'darkroom') openDarkroom();
         else if (a === 'gallery3d') openRing();
         else if (a === 'forge') openForge();
+        else if (a === 'board') openBoard();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -4912,6 +4992,8 @@ const UI = (function () {
     if (ring) ring.onclick = function (e) { if (e.target === ring) closeRing(); };
     const forge = document.getElementById('forge');
     if (forge) forge.onclick = function (e) { if (e.target === forge) closeForge(); };
+    const board = document.getElementById('board');
+    if (board) board.onclick = function (e) { if (e.target === board) closeBoard(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -4988,6 +5070,8 @@ const UI = (function () {
     closeRing: closeRing,
     openForge: openForge,
     closeForge: closeForge,
+    openBoard: openBoard,
+    closeBoard: closeBoard,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,
