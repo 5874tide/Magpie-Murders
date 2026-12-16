@@ -4441,6 +4441,93 @@ const UI = (function () {
     });
   }
 
+  /* ---------------- 影像长廊 ---------------- */
+  let ringState = null, ringRAF = 0, ringDrag = null;
+
+  function openRing(index) {
+    if (typeof GALLERY3D === 'undefined') { MG.toast('长廊模块未加载。'); return; }
+    const data = GALLERY3D.page(index || 0, 18);
+    ringState = { data: data, angle: 0, auto: true };
+    document.getElementById('ring').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderRing();
+    ringSpin();
+    MG.AUD.sfx('page');
+  }
+  function closeRing() {
+    if (ringRAF) (window.cancelAnimationFrame || clearTimeout)(ringRAF);
+    ringRAF = 0; ringState = null; ringDrag = null;
+    document.getElementById('ring').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function renderRing() {
+    if (!ringState) return;
+    const d = ringState.data;
+    const items = d.items.map(function (it, i) {
+      return '<button class="ring-item" data-rid="' + esc(it.id) + '" style="--i:' + i + ';--n:' + d.items.length + '" aria-label="' + esc(it.t) + '">' +
+        '<img src="' + esc(it.src) + '" alt=""><span>' + esc(it.t) + '</span></button>';
+    }).join('');
+    document.getElementById('ringBody').innerHTML =
+      '<div class="ring-head"><div><div class="cw-kicker">影 像 长 廊</div><h2>' + GALLERY3D.list().length + ' 张画面</h2>' +
+      '<p>拖动可以转动 · 点击一张进入查看器</p></div>' +
+      '<button class="close-x" id="ringClose">✕</button></div>' +
+      '<div class="ring-stage" id="ringStage"><div class="ring" id="ring">' + items + '</div></div>' +
+      '<div class="ring-bar"><button class="btn tiny ghost" id="ringPrev">◀ 前一组</button>' +
+      '<button class="btn tiny ghost" id="ringNext">后一组 ▶</button>' +
+      '<button class="btn tiny ' + (ringState.auto ? 'gold' : 'ghost') + '" id="ringAuto">' + (ringState.auto ? '暂停旋转' : '自动旋转') + '</button>' +
+      '<span>' + (d.page + 1) + ' / ' + d.pages + ' · ' + d.items.length + ' 张</span></div>';
+    document.getElementById('ringClose').onclick = closeRing;
+    document.getElementById('ringPrev').onclick = function () { openRing(d.page - 1); };
+    document.getElementById('ringNext').onclick = function () { openRing(d.page + 1); };
+    document.getElementById('ringAuto').onclick = function () {
+      ringState.auto = !ringState.auto;
+      this.textContent = ringState.auto ? '暂停旋转' : '自动旋转';
+      this.className = 'btn tiny ' + (ringState.auto ? 'gold' : 'ghost');
+      if (ringState.auto) ringSpin();
+    };
+    MG.$$('.ring-item').forEach(function (b) {
+      b.onclick = function () {
+        if (ringState && ringState.moved) { ringState.moved = false; return; }
+        const id = b.dataset.rid;
+        closeRing();
+        openImageView(id);
+      };
+    });
+    const stage = document.getElementById('ringStage');
+    stage.onpointerdown = function (e) {
+      if (!ringState) return;
+      ringState.moved = false;
+      ringDrag = { x: e.clientX, a: ringState.angle, moved: false };
+      stage.setPointerCapture && stage.setPointerCapture(e.pointerId);
+    };
+    stage.onpointermove = function (e) {
+      if (!ringDrag || !ringState) return;
+      const dx = e.clientX - ringDrag.x;
+      if (Math.abs(dx) > 3) { ringDrag.moved = true; ringState.moved = true; }
+      ringState.angle = ringDrag.a + dx * .28;
+      applyRing();
+    };
+    stage.onpointerup = function () { ringDrag = null; };
+    stage.onpointercancel = function () { ringDrag = null; };
+    applyRing();
+  }
+  function applyRing() {
+    const ring = document.getElementById('ring');
+    if (ring && ringState) ring.style.transform = 'rotateY(' + ringState.angle + 'deg)';
+  }
+  function ringSpin() {
+    if (ringRAF) (window.cancelAnimationFrame || clearTimeout)(ringRAF);
+    ringRAF = 0;
+    const loop = function () {
+      if (!ringState || !ringState.auto) return;
+      if (!ringDrag) ringState.angle += .16;
+      applyRing();
+      const raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 33); };
+      ringRAF = raf(loop);
+    };
+    loop();
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -4499,7 +4586,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.11 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.12 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -4586,7 +4673,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.11') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.12') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4617,7 +4704,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom', 'gallery3d'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -4695,6 +4782,7 @@ const UI = (function () {
         else if (a === 'story') openStory();
         else if (a === 'studio') openStudio();
         else if (a === 'darkroom') openDarkroom();
+        else if (a === 'gallery3d') openRing();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -4747,6 +4835,8 @@ const UI = (function () {
     if (studio) studio.onclick = function (e) { if (e.target === studio) closeStudio(); };
     const darkroom = document.getElementById('darkroom');
     if (darkroom) darkroom.onclick = function (e) { if (e.target === darkroom) closeDarkroom(); };
+    const ring = document.getElementById('ring');
+    if (ring) ring.onclick = function (e) { if (e.target === ring) closeRing(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -4819,6 +4909,8 @@ const UI = (function () {
     closeStudio: closeStudio,
     openDarkroom: openDarkroom,
     closeDarkroom: closeDarkroom,
+    openRing: openRing,
+    closeRing: closeRing,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,
