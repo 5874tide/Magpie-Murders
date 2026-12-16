@@ -20,7 +20,7 @@
     const it = items[i] || { t: '七声', src: 'assets/img/cover.jpg', id: 'cover' };
     return {
       index: i, item: it, layout: 'full', accent: ACCENTS[0], grain: 10,
-      title: it.t || '七声', sub: '喜鹊谜案 · 七声秘密', seed: 1, zoom: 1
+      title: it.t || '七声', sub: '喜鹊谜案 · 七声秘密', seed: 1, zoom: 1, focus: [.5, .5]
     };
   }
   function set(state, key, value) {
@@ -28,17 +28,18 @@
     if (key === 'index') {
       const items = list();
       state.index = ((value % items.length) + items.length) % items.length;
-      state.item = items[state.index]; state.title = state.item.t || '七声'; state.img = null;
+      state.item = items[state.index]; state.title = state.item.t || '七声'; state.img = null; state.focus = [.5, .5];
     } else state[key] = value;
     return state;
   }
   function next(state) { return set(state, 'index', (state.index || 0) + 1); }
   function prev(state) { return set(state, 'index', (state.index || 0) - 1); }
-  function cover(ctx, img, x, y, w, h, zoom) {
+  function cover(ctx, img, x, y, w, h, zoom, focus) {
     const z = zoom || 1;
+    const f = focus || [.5, .5];
     const r = Math.max(w / img.width, h / img.height) * z;
     const sw = img.width * r, sh = img.height * r;
-    ctx.drawImage(img, x + (w - sw) / 2, y + (h - sh) / 2, sw, sh);
+    ctx.drawImage(img, x - (sw - w) * f[0], y - (sh - h) * f[1], sw, sh);
   }
   function wrap(ctx, text, x, y, maxW, lineH, maxLines) {
     const chars = String(text || '').split('');
@@ -78,14 +79,14 @@
         ctx.fillText(title, 60, 46);
         ctx.fillStyle = '#1b1510';
         ctx.fillRect(94, 190, w - 188, 780);
-        cover(ctx, img, 100, 196, w - 200, 768, state.zoom);
+        cover(ctx, img, 100, 196, w - 200, 768, state.zoom, state.focus);
         ctx.strokeStyle = '#7b6544'; ctx.lineWidth = 2; ctx.strokeRect(94, 190, w - 188, 780);
         ctx.fillStyle = '#2c2118'; ctx.textAlign = 'center';
         ctx.font = '500 52px "Noto Serif SC", serif'; ctx.fillText(title, w / 2, 1100);
         ctx.font = '24px "Noto Serif SC", serif'; ctx.fillStyle = '#6a5439'; ctx.fillText(sub, w / 2, 1170);
         seal(ctx, w - 112, h - 118, 46, '#9b3b2c');
       } else if (layout === 'split') {
-        cover(ctx, img, 0, 0, w, h * .62, state.zoom);
+        cover(ctx, img, 0, 0, w, h * .62, state.zoom, state.focus);
         ctx.fillStyle = 'rgba(6,5,5,.35)'; ctx.fillRect(0, 0, w, h * .62);
         ctx.fillStyle = '#18120e'; ctx.fillRect(0, h * .62, w, h * .38);
         ctx.fillStyle = accent; ctx.fillRect(0, h * .62, w, 4);
@@ -96,7 +97,7 @@
         ctx.fillText(sub, 64, h * .88);
         seal(ctx, w - 118, h - 112, 48, accent);
       } else {
-        cover(ctx, img, 0, 0, w, h, state.zoom);
+        cover(ctx, img, 0, 0, w, h, state.zoom, state.focus);
         const g = ctx.createLinearGradient(0, 0, 0, h);
         g.addColorStop(0, 'rgba(4,3,3,.12)'); g.addColorStop(.45, 'rgba(4,3,3,.05)');
         g.addColorStop(.7, 'rgba(4,3,3,.66)'); g.addColorStop(1, 'rgba(4,3,3,.96)');

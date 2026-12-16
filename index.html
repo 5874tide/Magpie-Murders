@@ -60,6 +60,7 @@
         <button class="chip" data-act="forge" title="画坊">画坊</button>
         <button class="chip" data-act="board" title="夜巡棋">夜巡棋</button>
         <button class="chip" data-act="poster" title="海报工坊">海报</button>
+        <button class="chip" data-act="palette" title="色彩档案">色谱</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="help" title="快捷键与无障碍 (?)">?</button>
@@ -186,6 +187,10 @@
   <div class="poster-panel" id="posterBody"></div>
 </div>
 
+<div class="palview" id="palette" role="dialog" aria-modal="true" aria-label="色彩档案">
+  <div class="pal-panel" id="paletteBody"></div>
+</div>
+
 <div class="show" id="show" role="dialog" aria-modal="true" aria-label="放映厅">
   <div class="show-stage" id="showStage"></div>
   <div class="show-ui" id="showUi"></div>
@@ -216,6 +221,7 @@
 <script src="assets/js/data/chapters.js"></script>
 <script src="assets/js/data/chapter_art.js"></script>
 <script src="assets/js/data/spot_data.js"></script>
+<script src="assets/js/data/image_palettes.js"></script>
 <script src="assets/js/data/scenes.js"></script>
 <script src="assets/js/data/endings.js"></script>
 <script src="assets/js/data/dialogues.js"></script>

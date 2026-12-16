@@ -4700,6 +4700,10 @@ const UI = (function () {
     if (!posterState) return;
     const it = posterState.item;
     if (!it) return;
+    const pal = posterPal(it.src);
+    if (pal && pal.z && pal.z[0]) {
+      posterState.focus = [pal.z[0][0] + pal.z[0][2] / 2, pal.z[0][1] + pal.z[0][3] / 2];
+    }
     if (it._img) { posterState.img = it._img; drawPoster(); return; }
     const im = new Image();
     im.onload = function () { it._img = im; posterState.img = im; drawPoster(); };
@@ -4713,15 +4717,24 @@ const UI = (function () {
     const ctx = c.getContext ? c.getContext('2d') : null;
     if (ctx) POSTER.draw(ctx, posterState, c.width, c.height);
   }
+  function posterPal(src) {
+    if (typeof IMAGE_PALETTES === 'undefined' || !src) return null;
+    const key = src.replace('assets/img/', '').replace(/\.(jpg|jpeg|png)$/i, '').replace(/\//g, '__');
+    return IMAGE_PALETTES[key] || null;
+  }
   function renderPoster() {
     if (!posterState) return;
     const s = posterState;
+    const pal = posterPal(s.item.src);
     const layouts = POSTER.LAYOUTS.map(function (l) {
       return '<button class="poster-layout ' + (s.layout === l.id ? 'on' : '') + '" data-poster-layout="' + l.id + '">' + l.name + '</button>';
     }).join('');
     const accents = POSTER.ACCENTS.map(function (c) {
       return '<button class="poster-accent ' + (s.accent === c ? 'on' : '') + '" style="background:' + c + '" data-poster-accent="' + c + '" aria-label="acc"></button>';
     }).join('');
+    const palRow = pal ? '<div class="poster-row"><span>图中色</span>' + pal.p.slice(0, 6).map(function (c) {
+      return '<button class="poster-accent ' + (s.accent === c ? 'on' : '') + '" style="background:' + c + '" data-poster-color="' + c + '" aria-label="palette color"></button>';
+    }).join('') + '</div>' : '';
     document.getElementById('posterBody').innerHTML =
       '<div class="poster-head"><div><div class="cw-kicker">海 报 工 坊</div><h2>' + esc(s.title) + '</h2>' +
       '<p>' + esc(s.item.t || '') + ' · ' + (s.index + 1) + ' / ' + POSTER.list().length + '</p></div>' +
@@ -4730,7 +4743,7 @@ const UI = (function () {
       '<button class="close-x" id="posterClose">✕</button></div></div>' +
       '<div class="poster-main"><canvas id="posterCanvas" width="1080" height="1440" aria-label="海报"></canvas></div>' +
       '<div class="poster-tools"><div class="poster-row"><span>版式</span>' + layouts + '</div>' +
-      '<div class="poster-row"><span>主色</span>' + accents + '</div>' +
+      '<div class="poster-row"><span>主色</span>' + accents + '</div>' + palRow +
       '<div class="poster-row"><label>标题 <input id="posterTitle" value="' + esc(s.title) + '" maxlength="18"></label>' +
       '<label>副题 <input id="posterSub" value="' + esc(s.sub) + '" maxlength="30"></label>' +
       '<label>颗粒 <input type="range" id="posterGrain" min="0" max="40" value="' + s.grain + '"></label></div></div>';
@@ -4753,12 +4766,86 @@ const UI = (function () {
     MG.$$('[data-poster-accent]').forEach(function (b) {
       b.onclick = function () { posterState.accent = b.dataset.posterAccent; renderPoster(); };
     });
+    MG.$$('[data-poster-color]').forEach(function (b) {
+      b.onclick = function () { posterState.accent = b.dataset.posterColor; renderPoster(); };
+    });
     const ti = document.getElementById('posterTitle');
     const su = document.getElementById('posterSub');
     const gr = document.getElementById('posterGrain');
     if (ti) ti.oninput = function () { posterState.title = ti.value; const h = document.querySelector('#posterBody h2'); if (h) h.textContent = ti.value; drawPoster(); };
     if (su) su.oninput = function () { posterState.sub = su.value; drawPoster(); };
     if (gr) gr.oninput = function () { posterState.grain = +gr.value; drawPoster(); };
+  }
+
+  /* ---------------- 色彩档案 ---------------- */
+  let palGroup = 'all', palQuery = '', palSelected = '';
+
+  function openPalette() {
+    if (typeof IMAGE_PALETTES === 'undefined') { MG.toast('色彩档案未加载。'); return; }
+    document.getElementById('palette').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderPalette();
+    MG.AUD.sfx('page');
+  }
+  function closePalette() {
+    document.getElementById('palette').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function renderPalette() {
+    const all = Object.keys(IMAGE_PALETTES);
+    const groups = [
+      ['all', '全部'], ['chapter', '章节'], ['clue', '线索'], ['town', '街区'], ['interior', '内景'],
+      ['background', '背景'], ['portrait', '肖像'], ['spot', '找茬'], ['illustration', '插画']
+    ];
+    const keyOf = function (k) { return (IMAGE_PALETTES[k].t || '') + ' ' + k + ' ' + (IMAGE_PALETTES[k].g || ''); };
+    const list = all.filter(function (k) {
+      const e = IMAGE_PALETTES[k];
+      return (palGroup === 'all' || e.g === palGroup) && (!palQuery || keyOf(k).toLowerCase().indexOf(palQuery.toLowerCase()) >= 0);
+    });
+    const cards = list.map(function (k) {
+      const e = IMAGE_PALETTES[k];
+      return '<button class="pal-card" data-pal="' + esc(k) + '">' +
+        '<span class="pal-thumb"><img src="' + esc(e.src) + '" alt="" loading="lazy"></span>' +
+        '<b>' + esc(e.t) + '</b><span class="pal-meta">' + esc(e.g) + ' · ' + Math.round(e.b * 100) + '% · ' + e.h + '°</span>' +
+        '<i class="pal-dots">' + e.p.slice(0, 6).map(function (c) { return '<em style="background:' + c + '"></em>'; }).join('') + '</i>' +
+        '</button>';
+    }).join('');
+    let detail = '';
+    if (palSelected && IMAGE_PALETTES[palSelected]) {
+      const e = IMAGE_PALETTES[palSelected];
+      detail = '<div class="pal-detail"><img src="' + esc(e.src) + '" alt=""><div><b>' + esc(e.t) + '</b>' +
+        '<span>' + esc(e.g) + ' · 比例 ' + e.r + ' · 亮度 ' + Math.round(e.b * 100) + '% · 对比 ' + Math.round(e.c * 100) + '% · 色相 ' + e.h + '° · 焦点 ' + (e.z ? e.z.length : 0) + ' 区</span>' +
+        (e.hst ? '<i class="pal-hist">' + e.hst.map(function (h) { return '<b style="height:' + Math.max(3, Math.round(h * 100)) + '%"></b>'; }).join('') + '</i>' : '') +
+        '<i class="pal-dots big">' + e.p.map(function (c) { return '<em style="background:' + c + '"></em>'; }).join('') + '</i>' +
+        '<button class="btn tiny ghost" id="palCloseDetail">收 起</button></div></div>';
+    }
+    document.getElementById('paletteBody').innerHTML =
+      '<div class="pal-head"><div><div class="cw-kicker">色 彩 档 案</div><h2>236 张图的调色板</h2>' +
+      '<p>从实际图片提取的主色、亮度、对比、色相与焦点。</p></div>' +
+      '<button class="close-x" id="palClose">✕</button></div>' +
+      '<div class="pal-tools"><input id="palSearch" placeholder="搜索标题 / 文件名 / 分组" value="' + esc(palQuery) + '">' +
+      groups.map(function (g) {
+        return '<button class="pal-tab ' + (palGroup === g[0] ? 'on' : '') + '" data-palgroup="' + g[0] + '">' + g[1] + '</button>';
+      }).join('') +
+      '<span>' + list.length + ' / ' + all.length + '</span></div>' + detail +
+      '<div class="pal-grid">' + (cards || '<div class="pal-empty">没有匹配的图。</div>') + '</div>';
+    document.getElementById('palClose').onclick = closePalette;
+    const si = document.getElementById('palSearch');
+    if (si) si.oninput = function () { palQuery = si.value; renderPalette(); };
+    const cd = document.getElementById('palCloseDetail');
+    if (cd) cd.onclick = function () { palSelected = ''; renderPalette(); };
+    MG.$$('[data-palgroup]').forEach(function (b) {
+      b.onclick = function () { palGroup = b.dataset.palgroup; renderPalette(); };
+    });
+    MG.$$('[data-pal]').forEach(function (b) {
+      b.onclick = function () {
+        palSelected = b.dataset.pal;
+        const e = IMAGE_PALETTES[palSelected];
+        const inList = (typeof SLIDESHOW !== 'undefined' ? SLIDESHOW.list() : []).filter(function (x) { return x.src === e.src; })[0];
+        if (inList) { closePalette(); openImageView(inList.id); }
+        else renderPalette();
+      };
+    });
   }
 
   /* ---------------- 成就 ---------------- */
@@ -4819,7 +4906,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.15 · 视觉重制 · 41 节 · 236 幅图 · 72 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.16 · 视觉重制 · 41 节 · 236 幅图 · 72 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -4906,7 +4993,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.15') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.16') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4937,7 +5024,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom', 'gallery3d', 'forge', 'board', 'poster'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom', 'gallery3d', 'forge', 'board', 'poster', 'palette'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -5019,6 +5106,7 @@ const UI = (function () {
         else if (a === 'forge') openForge();
         else if (a === 'board') openBoard();
         else if (a === 'poster') openPoster();
+        else if (a === 'palette') openPalette();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -5079,6 +5167,8 @@ const UI = (function () {
     if (board) board.onclick = function (e) { if (e.target === board) closeBoard(); };
     const poster = document.getElementById('poster');
     if (poster) poster.onclick = function (e) { if (e.target === poster) closePoster(); };
+    const palette = document.getElementById('palette');
+    if (palette) palette.onclick = function (e) { if (e.target === palette) closePalette(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -5159,6 +5249,8 @@ const UI = (function () {
     closeBoard: closeBoard,
     openPoster: openPoster,
     closePoster: closePoster,
+    openPalette: openPalette,
+    closePalette: closePalette,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,

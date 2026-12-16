@@ -1,6 +1,6 @@
 ﻿============================================================
   喜鹊谜案 · 七声秘密 —— 安装指导
-  完全版 4.15 · 视觉重制（绿色免安装）
+  完全版 4.16 · 视觉重制（绿色免安装）
 ============================================================
 
 一、这是什么"安装"
@@ -54,6 +54,7 @@
   assets/js/data/chapter_art.js     41 章节画板映射
   assets/js/data/clue_art.js        94 线索卡映射
   assets/js/data/spot_data.js       6 组找不同场景
+  assets/js/data/image_palettes.js  236 张图的 24 色调色板 / 焦点 / 直方图
   assets/js/data/town_art.js        街区照片 / 内景映射
   assets/js/data/en.js              英文标题 / 结局 / 章节摘要
   assets/js/data/replay.js          回放场景 / 镜头 / 字幕
