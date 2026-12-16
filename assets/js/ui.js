@@ -4528,6 +4528,78 @@ const UI = (function () {
     loop();
   }
 
+  /* ---------------- 画坊 ---------------- */
+  let forgeState = null;
+
+  function openForge(kind, index) {
+    if (typeof ARTFORGE === 'undefined') { MG.toast('画坊模块未加载。'); return; }
+    forgeState = { kind: kind || 'plate', index: index || 0, seed: 1 };
+    document.getElementById('forge').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    renderForge();
+    MG.AUD.sfx('page');
+  }
+  function closeForge() {
+    forgeState = null;
+    document.getElementById('forge').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function renderForge() {
+    if (!forgeState) return;
+    const s = forgeState;
+    const n = s.kind === 'clue' ? ARTFORGE.clues().length : ARTFORGE.chapters().length;
+    const title = s.kind === 'clue'
+      ? (ARTFORGE.clues()[s.index] || '')
+      : ((ARTFORGE.chapters()[s.index] || {}).title || '');
+    document.getElementById('forgeBody').innerHTML =
+      '<div class="forge-head"><div><div class="cw-kicker">画 坊</div><h2>' + esc(title || '重画') + '</h2>' +
+      '<p>用浏览器重新画一张画板；可换标题、换种子、保存 PNG。</p></div>' +
+      '<div class="forge-tabs"><button class="forge-tab ' + (s.kind === 'plate' ? 'on' : '') + '" data-forgekind="plate">章节画板</button>' +
+      '<button class="forge-tab ' + (s.kind === 'clue' ? 'on' : '') + '" data-forgekind="clue">线索卡</button>' +
+      '<button class="close-x" id="forgeClose">✕</button></div></div>' +
+      '<div class="forge-main"><div class="forge-canvas" id="forgeCanvas"></div></div>' +
+      '<div class="forge-tools"><button class="btn tiny ghost" id="forgePrev">◀ 上一张</button>' +
+      '<button class="btn tiny ghost" id="forgeNext">下一张 ▶</button>' +
+      '<label>种子 <input type="number" id="forgeSeed" value="' + s.seed + '" min="1" max="99999"></label>' +
+      '<button class="btn tiny gold" id="forgeNew">重 画</button>' +
+      '<button class="btn tiny gold" id="forgeSave">保存 PNG</button>' +
+      '<span>' + (s.index + 1) + ' / ' + n + '</span></div>';
+    drawForge();
+    document.getElementById('forgeClose').onclick = closeForge;
+    MG.$$('[data-forgekind]').forEach(function (b) {
+      b.onclick = function () { forgeState.kind = b.dataset.forgekind; forgeState.index = 0; renderForge(); };
+    });
+    document.getElementById('forgePrev').onclick = function () { forgeState.index = (forgeState.index - 1 + n) % n; renderForge(); };
+    document.getElementById('forgeNext').onclick = function () { forgeState.index = (forgeState.index + 1) % n; renderForge(); };
+    document.getElementById('forgeNew').onclick = function () {
+      forgeState.seed = 1 + Math.floor(Math.random() * 99998);
+      renderForge();
+      MG.unlockAch('forge1');
+    };
+    document.getElementById('forgeSave').onclick = function () {
+      if (!forgeState.canvas) { MG.toast('还没有可以保存的画面。'); return; }
+      const a = document.createElement('a');
+      a.href = forgeState.canvas.toDataURL('image/png');
+      a.download = 'mq3-forge-' + forgeState.kind + '-' + (forgeState.index + 1) + '-' + forgeState.seed + '.png';
+      a.click();
+      MG.toast('已保存画板。');
+    };
+  }
+  function drawForge() {
+    if (!forgeState) return;
+    const s = forgeState;
+    const c = s.kind === 'clue' ? ARTFORGE.clue(s.index, s.seed) : ARTFORGE.plate(s.index, s.seed);
+    s.canvas = c;
+    const wrap = document.getElementById('forgeCanvas');
+    if (wrap) {
+      wrap.innerHTML = '';
+      c.style.width = '100%';
+      c.style.height = 'auto';
+      c.style.display = 'block';
+      wrap.appendChild(c);
+    }
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -4586,7 +4658,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.12 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.13 · 视觉重制 · 41 节 · 236 幅图 · 70 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -4673,7 +4745,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.12') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.13') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4704,7 +4776,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom', 'gallery3d'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom', 'gallery3d', 'forge'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -4783,6 +4855,7 @@ const UI = (function () {
         else if (a === 'studio') openStudio();
         else if (a === 'darkroom') openDarkroom();
         else if (a === 'gallery3d') openRing();
+        else if (a === 'forge') openForge();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -4837,6 +4910,8 @@ const UI = (function () {
     if (darkroom) darkroom.onclick = function (e) { if (e.target === darkroom) closeDarkroom(); };
     const ring = document.getElementById('ring');
     if (ring) ring.onclick = function (e) { if (e.target === ring) closeRing(); };
+    const forge = document.getElementById('forge');
+    if (forge) forge.onclick = function (e) { if (e.target === forge) closeForge(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -4911,6 +4986,8 @@ const UI = (function () {
     closeDarkroom: closeDarkroom,
     openRing: openRing,
     closeRing: closeRing,
+    openForge: openForge,
+    closeForge: closeForge,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,

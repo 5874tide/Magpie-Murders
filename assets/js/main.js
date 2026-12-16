@@ -50,6 +50,7 @@
       const studio = document.getElementById('studio');
       const darkroom = document.getElementById('darkroom');
       const ring = document.getElementById('ring');
+      const forge = document.getElementById('forge');
       const isOpen = drawer && drawer.classList.contains('open');
       const talkOpen = talk && talk.classList.contains('open');
       const chatOpen = chat && chat.classList.contains('open');
@@ -75,8 +76,10 @@
       const studioOpen = studio && studio.classList.contains('open');
       const darkOpen = darkroom && darkroom.classList.contains('open');
       const ringOpen = ring && ring.classList.contains('open');
+      const forgeOpen = forge && forge.classList.contains('open');
       if (e.key === 'Escape') {
-        if (ringOpen) { UI.closeRing(); }
+        if (forgeOpen) { UI.closeForge(); }
+        else if (ringOpen) { UI.closeRing(); }
         else if (darkOpen) { UI.closeDarkroom(); }
         else if (studioOpen) { UI.closeStudio(); }
         else if (storyOpen) { UI.closeStory(); }

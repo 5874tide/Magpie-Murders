@@ -57,6 +57,7 @@
         <button class="chip" data-act="studio" title="夜绘画室">画室</button>
         <button class="chip" data-act="darkroom" title="暗房显影">暗房</button>
         <button class="chip" data-act="gallery3d" title="影像长廊">影廊</button>
+        <button class="chip" data-act="forge" title="画坊">画坊</button>
         <button class="chip" data-act="gallery" title="画册">画册</button>
         <button class="chip icon" data-act="log" title="回顾 (L)">⌛</button>
         <button class="chip icon" data-act="help" title="快捷键与无障碍 (?)">?</button>
@@ -171,6 +172,10 @@
   <div class="ring-panel" id="ringBody"></div>
 </div>
 
+<div class="forge" id="forge" role="dialog" aria-modal="true" aria-label="画坊">
+  <div class="forge-panel" id="forgeBody"></div>
+</div>
+
 <div class="show" id="show" role="dialog" aria-modal="true" aria-label="放映厅">
   <div class="show-stage" id="showStage"></div>
   <div class="show-ui" id="showUi"></div>
@@ -246,6 +251,7 @@
 <script src="assets/js/engine/artstudio.js"></script>
 <script src="assets/js/engine/darkroom.js"></script>
 <script src="assets/js/engine/gallery3d.js"></script>
+<script src="assets/js/engine/artforge.js"></script>
 <script src="assets/js/engine/atelier.js"></script>
 <script src="assets/js/engine/slideshow.js"></script>
 <script src="assets/js/engine/liveart.js"></script>
