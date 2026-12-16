@@ -4330,6 +4330,117 @@ const UI = (function () {
     }
   }
 
+  /* ---------------- 暗房 ---------------- */
+  let darkState = null, darkRAF = 0, darkCanvas = null, darkCtx = null;
+
+  function openDarkroom(index) {
+    if (typeof DARKROOM === 'undefined') { MG.toast('暗房模块未加载。'); return; }
+    document.getElementById('darkroom').classList.add('open');
+    document.body.style.overflow = 'hidden';
+    darkState = DARKROOM.create(index || 0);
+    renderDarkroom();
+    loadDarkImage();
+    darkLoop();
+    MG.AUD.sfx('page');
+  }
+  function closeDarkroom() {
+    if (darkRAF) (window.cancelAnimationFrame || clearTimeout)(darkRAF);
+    darkRAF = 0; darkState = null; darkCanvas = null; darkCtx = null;
+    document.getElementById('darkroom').classList.remove('open');
+    document.body.style.overflow = '';
+  }
+  function darkItem() {
+    return darkState && darkState.image ? darkState.image : null;
+  }
+  function loadDarkImage() {
+    const it = darkItem();
+    if (!it) return;
+    if (it._img) { drawDark(); return; }
+    const im = new Image();
+    im.onload = function () { it._img = im; drawDark(); };
+    im.onerror = function () { MG.toast('这张照片显影失败。'); };
+    im.src = it.src;
+  }
+  function drawDark() {
+    if (!darkState || !darkCanvas) return;
+    if (!darkCtx) darkCtx = darkCanvas.getContext ? darkCanvas.getContext('2d') : null;
+    if (darkCtx) DARKROOM.draw(darkCtx, darkState, darkCanvas.width, darkCanvas.height, Date.now());
+  }
+  function darkLoop() {
+    if (!darkState) return;
+    if (!darkCanvas) darkCanvas = document.getElementById('darkCanvas');
+    if (!darkCtx && darkCanvas && darkCanvas.getContext) darkCtx = darkCanvas.getContext('2d');
+    drawDark();
+    if (darkState.playing) {
+      const raf = window.requestAnimationFrame || function (fn) { return setTimeout(fn, 50); };
+      darkRAF = raf(darkLoop);
+    }
+  }
+  function renderDarkroom() {
+    if (!darkState) return;
+    const s = darkState, v = s.values;
+    const presets = DARKROOM.presets.map(function (p) {
+      return '<button class="dark-preset ' + (s.preset.id === p.id ? 'on' : '') + '" data-dark-preset="' + p.id + '">' + esc(p.name) + '</button>';
+    }).join('');
+    const sliders = [
+      ['exp', '曝光', 60, 150, 1], ['con', '对比', 50, 180, 1], ['sat', '饱和', 0, 160, 1],
+      ['temp', '色温', -50, 50, 1], ['grain', '颗粒', 0, 60, 1], ['vig', '暗角', 0, 80, 1], ['leak', '漏光', 0, 60, 1]
+    ].map(function (a) {
+      const k = a[0];
+      return '<label class="dark-slider"><span>' + a[1] + '</span><input type="range" data-dark="' + k + '" min="' + a[2] + '" max="' + a[3] + '" step="' + a[4] + '" value="' + v[k] + '"><b>' + v[k] + '</b></label>';
+    }).join('');
+    const it = darkItem();
+    document.getElementById('darkBody').innerHTML =
+      '<div class="dark-head"><div><div class="cw-kicker">暗 房</div><h2>' + esc(it ? it.t : '显影') + '</h2>' +
+      '<p>' + esc(it ? (it.cap || it.kind || '') : '') + ' · ' + (s.index + 1) + ' / ' + DARKROOM.list().length + '</p></div>' +
+      '<div class="dark-head-tools"><button class="btn tiny ghost" id="darkPrev">◀</button>' +
+      '<button class="btn tiny ghost" id="darkNext">▶</button>' +
+      '<button class="btn tiny ghost" id="darkCompare">' + (s.showOrig ? '看显影' : '看原片') + '</button>' +
+      '<button class="btn tiny ghost" id="darkPlay">' + (s.playing ? '暂停' : '播放') + '</button>' +
+      '<button class="btn tiny gold" id="darkSave">保存 PNG</button>' +
+      '<button class="close-x" id="darkClose">✕</button></div></div>' +
+      '<div class="dark-main"><canvas id="darkCanvas" width="960" height="640" aria-label="暗房显影"></canvas></div>' +
+      '<div class="dark-tools"><div class="dark-presets">' + presets + '</div>' + sliders + '</div>';
+    darkCanvas = document.getElementById('darkCanvas');
+    darkCtx = darkCanvas && darkCanvas.getContext ? darkCanvas.getContext('2d') : null;
+    document.getElementById('darkClose').onclick = closeDarkroom;
+    document.getElementById('darkPrev').onclick = function () {
+      DARKROOM.prev(darkState); darkState.showOrig = false; renderDarkroom(); loadDarkImage();
+    };
+    document.getElementById('darkNext').onclick = function () {
+      DARKROOM.next(darkState); darkState.showOrig = false; renderDarkroom(); loadDarkImage();
+    };
+    document.getElementById('darkCompare').onclick = function () {
+      darkState.showOrig = !darkState.showOrig; renderDarkroom(); drawDark();
+    };
+    document.getElementById('darkPlay').onclick = function () {
+      darkState.playing = !darkState.playing; renderDarkroom();
+      if (darkState.playing) darkLoop();
+    };
+    document.getElementById('darkSave').onclick = function () {
+      const url = DARKROOM.exportPNG(darkState, 960, 640);
+      if (!url) { MG.toast('当前浏览器不支持导出。'); return; }
+      const a = document.createElement('a');
+      a.href = url; a.download = 'mq3-darkroom-' + (darkItem() ? darkItem().id : 'photo') + '.png';
+      a.click();
+      MG.toast('已保存显影。');
+    };
+    MG.$$('[data-dark-preset]').forEach(function (b) {
+      b.onclick = function () {
+        DARKROOM.setPreset(darkState, b.dataset.darkPreset);
+        renderDarkroom(); loadDarkImage();
+      };
+    });
+    MG.$$('[data-dark]').forEach(function (el) {
+      el.oninput = function () {
+        DARKROOM.setValue(darkState, el.dataset.dark, +el.value);
+        const lab = el.parentElement.querySelector('b');
+        if (lab) lab.textContent = el.value;
+        drawDark();
+      };
+    });
+  }
+
   /* ---------------- 成就 ---------------- */
   function openAch() {
     const got = Object.keys(MG.meta.ach || {}).length;
@@ -4388,7 +4499,7 @@ const UI = (function () {
       '<div class="group-title">存 档</div>' +
       '<div class="actions"><button class="btn small" id="setSlots">存档位与存档码</button>' +
       '<button class="btn ghost small" id="setReset">抹去全部数据</button></div>' +
-      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.10 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
+      '<div style="margin-top:18px;font-size:11px;color:var(--ink-dim);line-height:1.9">版本 4.11 · 视觉重制 · 41 节 · 236 幅图 · 69 项成就<br>所有插画与音效均由本机实时生成，无外部素材。</div>');
 
     MG.$$('[data-sw]').forEach(function (el) {
       const toggle = function () {
@@ -4475,7 +4586,7 @@ const UI = (function () {
 
   /* ---------------- 关于 ---------------- */
   function openAbout() {
-    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.10') +
+    openDrawer(head('关 于 这 本 书', '喜鹊谜案 · 七声秘密 完全版 4.11') +
       '<div class="paras" style="font-size:14px">' +
       '<p>一部手稿里的凶案，一场被写成自杀的坠楼，一桩沉在青梧镇二十七年的旧账。你扮演编辑沈知夏，用一个读者的固执，把三本书读成同一本。</p>' +
       '<p>第四幕「魇」之后，这本书记住了你：它开始写你的名字，给你留第七个位置。</p>' +
@@ -4506,7 +4617,7 @@ const UI = (function () {
       Object.keys(talkHist).forEach(function (k) { delete talkHist[k]; });
       Object.keys(chatHist).forEach(function (k) { delete chatHist[k]; });
       talkWho = null; chatWho = null;
-      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio'].forEach(function (id) {
+      ['chat', 'talk', 'casewall', 'archive', 'confront', 'casegen', 'lab', 'mixer', 'vault', 'ngplus', 'workshop', 'help', 'town', 'replay', 'mods', 'challenge', 'memory', 'spot', 'jigsaw', 'story', 'studio', 'darkroom'].forEach(function (id) {
         const el = document.getElementById(id);
         if (el) el.classList.remove('open');
       });
@@ -4583,6 +4694,7 @@ const UI = (function () {
         else if (a === 'jigsaw') openJigsaw();
         else if (a === 'story') openStory();
         else if (a === 'studio') openStudio();
+        else if (a === 'darkroom') openDarkroom();
         else if (a === 'help') openHelp();
         else if (a === 'gallery') openGallery();
         else if (a === 'log') openLog();
@@ -4633,6 +4745,8 @@ const UI = (function () {
     if (story) story.onclick = function (e) { if (e.target === story) closeStory(); };
     const studio = document.getElementById('studio');
     if (studio) studio.onclick = function (e) { if (e.target === studio) closeStudio(); };
+    const darkroom = document.getElementById('darkroom');
+    if (darkroom) darkroom.onclick = function (e) { if (e.target === darkroom) closeDarkroom(); };
     document.addEventListener('mg:omen', function (e) {
       playOmenFx(e.detail);
       updateChrome();
@@ -4703,6 +4817,8 @@ const UI = (function () {
     closeStory: closeStory,
     openStudio: openStudio,
     closeStudio: closeStudio,
+    openDarkroom: openDarkroom,
+    closeDarkroom: closeDarkroom,
     openShow: openShow,
     closeShow: closeShow,
     openHelp: openHelp,
